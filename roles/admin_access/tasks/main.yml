@@ -1,0 +1,30 @@
+---
+- name: Créer l'administrateur
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    groups: [sudo]
+    append: true
+    shell: /bin/bash
+    password: "{{ admin_password_hash }}"
+    update_password: always
+
+- name: N'autoriser que les clés SSH de l'administrateur
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ admin_ssh_public_keys | join('\n') }}"
+    exclusive: true
+
+# On ne peut pas retirer l'utilisateur avec lequel Ansible est connecté :
+# ces deux tâches attendent le passage suivant, connecté en administrateur.
+- name: Retirer le sudo sans mot de passe de l'image OVH
+  ansible.builtin.file:
+    path: /etc/sudoers.d/90-cloud-init-users
+    state: absent
+  when: not is_first_bootstrap
+
+- name: Supprimer l'utilisateur de l'image OVH
+  ansible.builtin.user:
+    name: "{{ cloud_image_user }}"
+    state: absent
+    remove: true
+  when: not is_first_bootstrap

@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+Port {{ ssh_port }}
+{% if is_first_bootstrap %}
+Port {{ initial_ssh_port }}
+AllowUsers {{ admin_user }} {{ cloud_image_user }}
+{% else %}
+AllowUsers {{ admin_user }}
+{% endif %}
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes

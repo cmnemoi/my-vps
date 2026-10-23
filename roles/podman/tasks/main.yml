@@ -1,0 +1,19 @@
+---
+# podman-docker fournit la commande `docker` et docker-compose-v2 le `docker compose`
+# qu'appellent les CI des applis ; passt et uidmap servent au mode rootless.
+- name: Installer Podman et la compatibilité Docker
+  ansible.builtin.apt:
+    name:
+      - podman
+      - podman-docker
+      - docker-compose-v2
+      - passt
+      - uidmap
+      - dbus-user-session
+    state: present
+
+- name: Taire l'avertissement de podman-docker dans les logs de CI
+  ansible.builtin.copy:
+    dest: /etc/containers/nodocker
+    content: ""
+    mode: "0644"

@@ -1,0 +1,59 @@
+---
+- name: Mettre le système à jour
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: dist
+
+- name: Installer les outils du socle
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - fail2ban
+      - ufw
+    state: present
+
+- name: Régler le fuseau horaire
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Installer les mises à jour de sécurité chaque jour
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Redémarrer la nuit quand une mise à jour l'exige
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "{{ automatic_reboot_time }}";
+    mode: "0644"
+
+- name: Activer les mises à jour automatiques
+  ansible.builtin.systemd_service:
+    name: unattended-upgrades
+    enabled: true
+    state: started
+
+- name: Créer le fichier de swap
+  ansible.builtin.command: fallocate -l {{ swap_size_mb }}M /swapfile
+  args:
+    creates: /swapfile
+  notify: Activer le swap
+
+- name: Protéger le fichier de swap
+  ansible.builtin.file:
+    path: /swapfile
+    mode: "0600"
+
+- name: Monter le swap au démarrage
+  ansible.posix.mount:
+    src: /swapfile
+    path: none
+    fstype: swap
+    opts: sw
+    state: present

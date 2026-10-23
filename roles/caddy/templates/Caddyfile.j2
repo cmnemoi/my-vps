@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+{
+	email {{ acme_email }}
+}
+
+# Un fichier par appli, déposé par apps.yml.
+import /etc/caddy/sites/*.caddy

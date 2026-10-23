@@ -1,0 +1,26 @@
+---
+# sshd garde la première valeur lue : ce fichier passe avant le 50-cloud-init.conf de l'image.
+- name: Durcir la configuration SSH
+  ansible.builtin.template:
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Redémarrer SSH
+
+# Avec l'activation par socket d'Ubuntu, le port vient du socket et non de sshd_config.
+- name: Désactiver l'activation de SSH par socket
+  ansible.builtin.systemd_service:
+    name: ssh.socket
+    enabled: false
+    state: stopped
+  notify: Redémarrer SSH
+
+- name: Lancer SSH comme un service classique
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    enabled: true
+    state: started
+
+- name: Appliquer la configuration SSH tout de suite
+  ansible.builtin.meta: flush_handlers

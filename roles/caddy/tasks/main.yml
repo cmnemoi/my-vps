@@ -1,0 +1,35 @@
+---
+# Ubuntu 26.04 livre Caddy 2.6.2 (2022) : on prend le dépôt officiel.
+- name: Déclarer le dépôt officiel de Caddy
+  ansible.builtin.deb822_repository:
+    name: caddy-stable
+    uris: https://dl.cloudsmith.io/public/caddy/stable/deb/debian
+    suites: any-version
+    components: main
+    signed_by: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
+
+- name: Installer Caddy
+  ansible.builtin.apt:
+    name: caddy
+    update_cache: true
+    state: present
+
+- name: Créer le dossier des sites
+  ansible.builtin.file:
+    path: /etc/caddy/sites
+    state: directory
+    mode: "0755"
+
+- name: Configurer Caddy
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    validate: caddy validate --adapter caddyfile --config %s
+  notify: Recharger Caddy
+
+- name: Activer Caddy
+  ansible.builtin.systemd_service:
+    name: caddy
+    enabled: true
+    state: started

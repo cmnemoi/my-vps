@@ -1,0 +1,4 @@
+---
+- name: Activer le swap
+  ansible.builtin.shell: mkswap /swapfile && swapon /swapfile
+  changed_when: true

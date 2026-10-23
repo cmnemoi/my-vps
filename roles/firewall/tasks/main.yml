@@ -1,0 +1,33 @@
+---
+- name: Ouvrir les ports publics
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ public_tcp_ports }}"
+
+- name: Garder le port SSH initial pendant le premier passage
+  community.general.ufw:
+    rule: allow
+    port: "{{ initial_ssh_port }}"
+    proto: tcp
+    delete: "{{ not is_first_bootstrap }}"
+
+- name: Refuser tout le reste en entrée et activer le pare-feu
+  community.general.ufw:
+    state: enabled
+    default: deny
+    direction: incoming
+
+- name: Bannir les attaques sur le port SSH
+  ansible.builtin.template:
+    src: sshd.local.j2
+    dest: /etc/fail2ban/jail.d/sshd.local
+    mode: "0644"
+  notify: Recharger fail2ban
+
+- name: Activer fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started

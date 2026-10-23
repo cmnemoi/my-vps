@@ -1,0 +1,15 @@
+---
+# Premier passage sur un VPS vierge, avec l'utilisateur de l'image OVH :
+#   ansible-playbook bootstrap.yml -e ansible_user=ubuntu -e ansible_port=22
+# Passages suivants (supprime aussi l'utilisateur ubuntu) :
+#   ansible-playbook bootstrap.yml
+- name: Installer le socle du serveur
+  hosts: production
+  become: true
+  roles:
+    - system
+    - admin_access
+    - ssh
+    - firewall
+    - podman
+    - caddy
