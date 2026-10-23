@@ -64,11 +64,13 @@ Côté serveur :
 | emush | Ansible clone `deploy-emush` avec son sous-module et dépose `.env` + `eternaltwin.local.toml` (vault). Le déploiement reste `deploy-cmnemoi.yaml` → `deploy.cmnemoi.sh`, build sur le serveur compris |
 | intrusion | ne pas recréer le dossier obsolète `~/intrusion` (clone + `.env` avec un `REDIS_PASSWORD` inutile depuis le 25/09/2025) : seul `~/www` sert |
 
-À vérifier en phase 3, sur le nouveau VPS, avant de migrer :
+Vérifié le 23/10 en rootless, en tant que `monster-hotel` :
 
-- Podman 5 accepte `extra_hosts: host.docker.internal:host-gateway` (utilisé par sightcall et askneron) ;
-- `cap_add: SYS_PTRACE` (emush-api) et les `--wait` de `docker compose` passent en rootless ;
-- `deploy.cmnemoi.sh` fonctionne avec `podman-docker`, en particulier `docker volume inspect … Mountpoint`.
+- ✅ `docker compose pull/up -d --remove-orphans` via `podman-docker` : monster-hotel répond en HTTPS avec un certificat Let's Encrypt ;
+- ✅ `extra_hosts: host.docker.internal:host-gateway` → `169.254.1.2` (l'hôte vu par `pasta`) ;
+- ✅ `cap_add: SYS_PTRACE` est accordé ;
+- ✅ `docker compose up --wait` attend le healthcheck ;
+- ⏳ `deploy.cmnemoi.sh` avec `podman-docker` : à tester avec emush.
 
 ## Après la migration
 
