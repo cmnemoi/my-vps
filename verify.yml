@@ -199,3 +199,21 @@
       loop_control:
         loop_var: route
         label: "{{ route.domain }} → 127.0.0.1:{{ route.port }}"
+
+- name: Vérifier que chaque appli répond
+  hosts: production
+  gather_facts: false
+  tasks:
+    # Un 404 de l'appli est une réponse ; un 502 à 504 signifie que Caddy n'atteint pas le conteneur.
+    - name: Chaque domaine répond en HTTPS, avec un certificat valide
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: https://{{ route.domain }}/
+        status_code: "{{ range(200, 502) | list }}"
+        validate_certs: true
+        follow_redirects: none
+        timeout: 30
+      loop: "{{ apps | map(attribute='routes') | flatten }}"
+      loop_control:
+        loop_var: route
+        label: "{{ route.domain }}"
