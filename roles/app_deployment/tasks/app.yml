@@ -1,0 +1,44 @@
+---
+- name: Lire le compte de l'appli · {{ app.name }}
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ app.name }}"
+
+- name: Récupérer le code de l'appli · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  ansible.builtin.git:
+    repo: "{{ app.repository }}"
+    dest: /home/{{ app.name }}/www
+    version: "{{ app.branch }}"
+
+# Le compose du dépôt ne publie aucun port (il était fait pour Traefik) : on les ajoute à côté.
+- name: Publier les ports locaux lus par Caddy · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  ansible.builtin.template:
+    src: compose.ports.yaml.j2
+    dest: /home/{{ app.name }}/www/compose.ports.yaml
+    mode: "0644"
+
+- name: Adapter le compose du dépôt à Podman · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  ansible.builtin.copy:
+    content: "{{ app.compose_overrides }}"
+    dest: /home/{{ app.name }}/www/compose.podman.yaml
+    mode: "0644"
+  when: app.compose_overrides is defined
+
+- name: Lancer l'appli · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  environment: "{{ app.compose_environment | default({}) | combine({'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.getent_passwd[app.name][1]}) }}"
+  ansible.builtin.command:
+    cmd: >-
+      docker compose -f {{ app.compose_file }} -f compose.ports.yaml
+      {{ '-f compose.podman.yaml' if app.compose_overrides is defined }}
+      up --detach --build --remove-orphans --quiet-pull
+    chdir: /home/{{ app.name }}/www
+  register: app_deployment_compose_up
+  changed_when: app_deployment_compose_up.stderr is search('Created|Recreated|Started')

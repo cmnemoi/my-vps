@@ -1,7 +1,9 @@
 ---
-# Prépare l'hébergement de chaque appli de group_vars/all/main.yml ; les applis se déploient ensuite elles-mêmes.
+# Prépare l'hébergement de chaque appli de group_vars/all/main.yml. Les applis avec une CI se
+# déploient ensuite elles-mêmes ; Ansible déploie les autres (deployed_by: ansible).
 - name: Héberger les applis
   hosts: production
   become: true
   roles:
     - app_hosting
+    - app_deployment

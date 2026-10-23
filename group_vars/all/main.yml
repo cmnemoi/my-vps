@@ -3,12 +3,17 @@
 # Détail et justification de chaque valeur : docs/inventaire-applis.md
 
 apps:
+  # Dépôt archivé : plus de CI, Ansible déploie.
   - name: monster-hotel
     repository: https://github.com/cmnemoi/monster-hotel
-    deployed_by: github-actions
+    deployed_by: ansible
+    branch: main
+    compose_file: compose.prod.yaml
     routes:
       - domain: monster-hotel.cmnemoi.com
         port: 8100
+        service: website
+        container_port: 80
 
   - name: teacher-story
     repository: https://github.com/cmnemoi/teacher-story-godot
@@ -26,17 +31,41 @@ apps:
 
   - name: cafejeux
     repository: https://github.com/cmnemoi-oss/CafeJeux-Archive
-    deployed_by: manual
+    deployed_by: ansible
+    branch: main
+    compose_file: compose.prod.yaml
+    # Podman se présente comme un moteur antérieur à Docker 25, pour lequel compose refuse start_interval.
+    compose_overrides: |
+      services:
+        cafejeux:
+          healthcheck:
+            start_interval: !reset null
     routes:
       - domain: cafejeux.cmnemoi.com
         port: 8130
+        service: cafejeux
+        container_port: 80
 
   - name: socratomancie
     repository: https://gitlab.com/cmnemoi/socratomancie
-    deployed_by: manual
+    deployed_by: ansible
+    branch: master
+    compose_file: compose.yaml
+    compose_environment:
+      DOMAIN: cmnemoi.com
+    # Podman refuse les options uid=/gid= des tmpfs ; U les donne à l'utilisateur du conteneur (1001).
+    compose_overrides: |
+      services:
+        socratomancie:
+          tmpfs: !override
+            - /var/cache/nginx:U
+            - /var/run:U
+            - /tmp:U
     routes:
       - domain: socratomancie.cmnemoi.com
         port: 8140
+        service: socratomancie
+        container_port: 8080
 
   - name: intrusion
     repository: https://github.com/cmnemoi/intrusion

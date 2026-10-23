@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+services:
+{% for route in app.routes %}
+  {{ route.service }}:
+    ports: ["127.0.0.1:{{ route.port }}:{{ route.container_port }}"]
+{% endfor %}

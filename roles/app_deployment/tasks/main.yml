@@ -1,0 +1,7 @@
+---
+- name: Déployer chaque appli sans CI
+  ansible.builtin.include_tasks: app.yml
+  loop: "{{ apps | selectattr('deployed_by', 'equalto', 'ansible') }}"
+  loop_control:
+    loop_var: app
+    label: "{{ app.name }}"

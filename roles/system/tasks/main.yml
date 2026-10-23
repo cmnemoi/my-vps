@@ -11,6 +11,8 @@
       - unattended-upgrades
       - fail2ban
       - ufw
+      # Permet à Ansible de transmettre ses fichiers temporaires aux utilisateurs applicatifs.
+      - acl
     state: present
 
 - name: Régler le fuseau horaire
