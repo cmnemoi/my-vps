@@ -1,0 +1,145 @@
+---
+# Tests de fumée : décrivent l'état attendu du serveur, sans rien modifier.
+- name: Vérifier le socle du serveur
+  hosts: production
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Le système est Ubuntu 26.04 LTS
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version is version('26.04', '>=')
+        fail_msg: "Système trouvé : {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}"
+
+    - name: Lire la configuration SSH effective
+      ansible.builtin.command: sshd -T
+      register: effective_sshd_config
+      changed_when: false
+      check_mode: false
+
+    - name: SSH n'accepte que l'admin, par clé, sur le port prévu
+      ansible.builtin.assert:
+        that:
+          - "'port ' ~ ssh_port in effective_sshd_config.stdout_lines"
+          - "'passwordauthentication no' in effective_sshd_config.stdout_lines"
+          - "'kbdinteractiveauthentication no' in effective_sshd_config.stdout_lines"
+          - "'permitrootlogin no' in effective_sshd_config.stdout_lines"
+          - "'allowusers ' ~ admin_user in effective_sshd_config.stdout_lines"
+
+    - name: Lire les comptes et les groupes
+      ansible.builtin.getent:
+        database: "{{ item }}"
+      loop: [passwd, group]
+
+    - name: Seul l'admin a des droits sudo, et l'utilisateur de l'image OVH a disparu
+      ansible.builtin.assert:
+        that:
+          - cloud_image_user not in ansible_facts.getent_passwd
+          - ansible_facts.getent_group['sudo'][2] == admin_user
+          - "'docker' not in ansible_facts.getent_group"
+
+    - name: Chercher des règles sudo sans mot de passe
+      ansible.builtin.command: grep -rlE '^[^#]*NOPASSWD' /etc/sudoers /etc/sudoers.d
+      register: passwordless_sudo_rules
+      changed_when: false
+      failed_when: passwordless_sudo_rules.rc > 1
+      check_mode: false
+
+    - name: Aucune règle sudo sans mot de passe
+      ansible.builtin.assert:
+        that: passwordless_sudo_rules.stdout_lines | length == 0
+        fail_msg: "Règles NOPASSWD trouvées dans : {{ passwordless_sudo_rules.stdout_lines }}"
+
+    - name: Lire l'état du pare-feu
+      ansible.builtin.command: ufw status
+      register: firewall_status
+      changed_when: false
+      check_mode: false
+
+    - name: Le pare-feu est actif et n'ouvre que les ports publics prévus
+      vars:
+        opened_ports: >-
+          {{ firewall_status.stdout_lines | select('search', 'ALLOW') | map('split') | map('first')
+             | map('regex_replace', '/tcp$', '') | unique | sort }}
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in firewall_status.stdout_lines"
+          - opened_ports == (public_tcp_ports | map('string') | sort)
+        fail_msg: "Ports ouverts : {{ opened_ports }}"
+
+    - name: Lire l'état des services
+      ansible.builtin.service_facts:
+
+    - name: Les services du socle tournent
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services[item].state == 'running'
+          - ansible_facts.services[item].status == 'enabled'
+        fail_msg: "{{ item }} : {{ ansible_facts.services[item] | default('absent') }}"
+      loop:
+        - ssh.service
+        - ufw.service
+        - fail2ban.service
+        - unattended-upgrades.service
+        - caddy.service
+
+    - name: Lire les prisons fail2ban et leur configuration effective
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - fail2ban-client status
+        - fail2ban-client -d
+      register: fail2ban_state
+      changed_when: false
+      check_mode: false
+
+    - name: Fail2ban surveille SSH sur le bon port
+      vars:
+        sshd_actions: "{{ fail2ban_state.results[1].stdout_lines | select('search', \"^\\['multi-set', 'sshd', 'action'\") }}"
+      ansible.builtin.assert:
+        that:
+          - fail2ban_state.results[0].stdout is search('Jail list:.*\bsshd\b')
+          - sshd_actions | length > 0
+          - sshd_actions | select('search', \"\\['port', '\" ~ ssh_port ~ \"'\\]\") | length == sshd_actions | length
+        fail_msg: "Actions de la prison sshd : {{ sshd_actions | map('truncate', 120) }}"
+
+    - name: Lire la configuration des mises à jour automatiques
+      ansible.builtin.command: apt-config dump APT::Periodic Unattended-Upgrade::Automatic-Reboot
+      register: automatic_updates_config
+      changed_when: false
+      check_mode: false
+
+    - name: Les mises à jour de sécurité s'installent et redémarrent seules
+      ansible.builtin.assert:
+        that:
+          - "'APT::Periodic::Unattended-Upgrade \"1\";' in automatic_updates_config.stdout_lines"
+          - "'Unattended-Upgrade::Automatic-Reboot \"true\";' in automatic_updates_config.stdout_lines"
+
+    - name: Le swap est actif
+      ansible.builtin.assert:
+        that: ansible_facts.swaptotal_mb >= swap_size_mb - 1
+
+    - name: Lire les versions de Podman et Compose
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - podman version --format '{{ "{{" }}.Client.Version{{ "}}" }}'
+        - docker compose version --short
+      register: container_tool_versions
+      changed_when: false
+      check_mode: false
+
+    - name: Podman 5 et docker compose v2 sont installés
+      ansible.builtin.assert:
+        that:
+          - container_tool_versions.results[0].stdout is version('5.0', '>=')
+          - container_tool_versions.results[1].stdout is version('2.0', '>=')
+
+    - name: Lire la version de Caddy
+      ansible.builtin.command: caddy version
+      register: caddy_version
+      changed_when: false
+      check_mode: false
+
+    - name: Caddy vient du dépôt officiel, pas de la version figée d'Ubuntu
+      ansible.builtin.assert:
+        that: caddy_version.stdout.split()[0] | regex_replace('^v', '') is version('2.10', '>=')

@@ -1,0 +1,26 @@
+---
+admin_user: cmnemoi
+admin_password_hash: "{{ vault_admin_password_hash }}"
+# Clé de tous les jours + clé de secours stockée hors ligne.
+admin_ssh_public_keys:
+  - "{{ lookup('ansible.builtin.file', 'files/ssh/admin.pub') }}"
+  - "{{ lookup('ansible.builtin.file', 'files/ssh/secours.pub') }}"
+
+# Utilisateur créé par l'image OVH, supprimé une fois l'accès admin vérifié.
+cloud_image_user: ubuntu
+# Le premier passage se connecte avec cet utilisateur sur le port 22 : on garde
+# cet accès ouvert jusqu'au passage suivant, fait en administrateur.
+is_first_bootstrap: "{{ ansible_user == cloud_image_user }}"
+initial_ssh_port: 22
+
+ssh_port: 49512
+public_tcp_ports:
+  - "{{ ssh_port }}"
+  - 80
+  - 443
+
+swap_size_mb: 2048
+timezone: Europe/Paris
+automatic_reboot_time: "04:30"
+
+acme_email: traefik@cmnemoi.com
