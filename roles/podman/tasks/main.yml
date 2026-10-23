@@ -17,3 +17,20 @@
     dest: /etc/containers/nodocker
     content: ""
     mode: "0644"
+
+# Bug Ubuntu LP#2154379 : le profil de pasta refuse le SIGTERM du service podman, qui ne peut alors
+# plus recréer de conteneur. Le profil n'a pas d'include local : base.d est le seul point d'extension
+# hors paquet, au prix d'une règle qui vaut pour tous les profils. À retirer quand passt intégrera la règle.
+- name: Créer le point d'extension de l'abstraction AppArmor de base
+  ansible.builtin.file:
+    path: /etc/apparmor.d/abstractions/base.d
+    state: directory
+    mode: "0755"
+
+- name: Laisser podman arrêter pasta malgré AppArmor
+  ansible.builtin.copy:
+    dest: /etc/apparmor.d/abstractions/base.d/podman-signals
+    content: |
+      signal (receive) peer=podman,
+    mode: "0644"
+  notify: Recharger le profil AppArmor de pasta

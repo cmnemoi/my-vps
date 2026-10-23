@@ -1,0 +1,4 @@
+---
+- name: Recharger le profil AppArmor de pasta
+  ansible.builtin.command: apparmor_parser --replace /etc/apparmor.d/usr.bin.pasta
+  changed_when: true

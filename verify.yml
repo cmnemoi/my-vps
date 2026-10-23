@@ -166,6 +166,18 @@
         loop_var: app
         label: "{{ app.name }}"
 
+    # Bug Ubuntu LP#2154379 : sans cette règle, AppArmor empêche le service podman d'arrêter pasta,
+    # et chaque `docker compose up` qui recrée un conteneur échoue.
+    - name: Lire les règles de signaux du profil AppArmor de pasta
+      ansible.builtin.command: apparmor_parser --preprocess /etc/apparmor.d/usr.bin.pasta
+      register: pasta_profile
+      changed_when: false
+      check_mode: false
+
+    - name: AppArmor laisse podman arrêter pasta
+      ansible.builtin.assert:
+        that: pasta_profile.stdout is search('signal \\(receive\\) peer=podman')
+
     - name: Lire la configuration chargée par Caddy
       ansible.builtin.uri:
         url: http://localhost:2019/config/apps/http/servers
