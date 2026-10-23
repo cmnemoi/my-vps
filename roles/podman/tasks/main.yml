@@ -34,3 +34,22 @@
       signal (receive) peer=podman,
     mode: "0644"
   notify: Recharger le profil AppArmor de pasta
+
+# podman-restart ne relance au boot que les conteneurs `restart: always`, alors que la plupart des compose
+# des applis utilisent `unless-stopped`, que Docker relance aussi.
+- name: Créer la surcharge du service utilisateur podman-restart
+  ansible.builtin.file:
+    path: /etc/systemd/user/podman-restart.service.d
+    state: directory
+    mode: "0755"
+
+- name: Relancer aussi au boot les conteneurs unless-stopped
+  ansible.builtin.copy:
+    dest: /etc/systemd/user/podman-restart.service.d/unless-stopped.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/podman $LOGGING start --all --filter restart-policy=always --filter restart-policy=unless-stopped
+      ExecStop=
+      ExecStop=/usr/bin/podman $LOGGING stop --all --filter restart-policy=always --filter restart-policy=unless-stopped
+    mode: "0644"
