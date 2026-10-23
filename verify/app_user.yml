@@ -72,3 +72,16 @@
     that:
       - podman_state.results[0].stdout == 'true'
       - "'traefik-proxy' in podman_state.results[1].stdout_lines"
+
+- name: Lire les clés SSH autorisées · {{ app.name }}
+  ansible.builtin.slurp:
+    src: /home/{{ app.name }}/.ssh/authorized_keys
+  register: authorized_keys
+  when: app.deployed_by == 'github-actions'
+
+- name: La CI de l'appli peut se connecter avec sa propre clé de déploiement · {{ app.name }}
+  vars:
+    deploy_key: "{{ lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub') }}"
+  ansible.builtin.assert:
+    that: deploy_key in (authorized_keys.content | b64decode)
+  when: app.deployed_by == 'github-actions'
