@@ -1,0 +1,103 @@
+# Inventaire des applications — phase 2
+
+Relevé le 23/10/2026 dans les dépôts et dans l'archive du 23/10. Source unique pour Ansible : `group_vars/all/main.yml`.
+
+## Vue d'ensemble
+
+| Appli | Dépôt | Déploiement | Image | Domaines | Données à restaurer | Secrets |
+|---|---|---|---|---|---|---|
+| monster-hotel | GitHub `cmnemoi/monster-hotel` | GitHub Actions | GHCR | `monster-hotel.cmnemoi.com` | — | — |
+| teacher-story | GitHub `cmnemoi/teacher-story-godot` | GitHub Actions | GHCR | `teacher-story.cmnemoi.com` | — | — |
+| sightcall | GitHub `cmnemoi/sightcall-qa-api` | GitHub Actions | GHCR | `api.sightcall.cmnemoi.com` | — (base externe via `DATABASE_URL`) | dans GitHub, injectés au déploiement |
+| intrusion | GitHub `cmnemoi/intrusion` | GitHub Actions | GHCR + `redis:8.2-alpine` | `intrusion.cmnemoi.com` | volume `redis-data` | — |
+| askneron | GitHub `cmnemoi/emush-rag` | GitHub Actions | GHCR (api, grafana) + chroma + jaeger | `api.askneron.cmnemoi.com`, `grafana.askneron.cmnemoi.com` | `./chroma`, volume `grafana-data` | dans GitHub, injectés au déploiement |
+| cafejeux | GitHub `cmnemoi-oss/CafeJeux-Archive` | **manuel** : `git pull` + `compose up` | `php:8.4-apache`, code monté en lecture seule | `cafejeux.cmnemoi.com` | — | — |
+| socratomancie | GitLab `cmnemoi/socratomancie` (fork d'`eternaltwin/socratomancie`) | **manuel** : `make deploy` = `git pull` + build sur le serveur | construite sur place | `socratomancie.cmnemoi.com` | — | — |
+| emush | GitHub `cmnemoi/deploy-emush` + sous-module GitLab `cmnemoi/mush` | GitHub Actions déclenché à la main → `deploy.cmnemoi.sh` : `git pull` + build sur le serveur | 5 images construites sur place | `emush.cmnemoi.com`, `api.emush.cmnemoi.com`, `eternaltwin.emush.cmnemoi.com` | Postgres (`emush`, `eternaltwin.prod`), volume `jwt-keys` | `.env` + `eternaltwin.local.toml` **sur le serveur** |
+
+Toutes les CI GitHub suivent le même schéma : `scp compose.prod.y*ml ~/www`, puis en SSH `docker compose pull && docker compose up -d --remove-orphans && docker image prune -f`. Variables de connexion :
+
+| Dépôt | Variables |
+|---|---|
+| monster-hotel, teacher-story, intrusion | secrets `VPS_HOST`, `VPS_PORT`, `VPS_USER`, `VPS_SSH_KEY` |
+| sightcall, emush-rag | variables `SERVER_HOST`, `SERVER_SSH_PORT`, `SERVER_USERNAME` + secret `SERVER_SSH_KEY` |
+| deploy-emush | secrets `HOST`, `PORT`, `USERNAME`, `SSH_KEY` |
+
+## Plan d'adressage local
+
+Chaque appli publie ses ports uniquement sur `127.0.0.1`, par tranche de 10 ; Caddy route chaque domaine vers son port.
+
+| Port hôte | Domaine | Service → port conteneur |
+|---|---|---|
+| 8100 | `monster-hotel.cmnemoi.com` | `website` → 80 |
+| 8110 | `teacher-story.cmnemoi.com` | `teacher-story` → 8080 |
+| 8120 | `api.sightcall.cmnemoi.com` | `app` → 3000 |
+| 8130 | `cafejeux.cmnemoi.com` | `cafejeux` → 80 |
+| 8140 | `socratomancie.cmnemoi.com` | `socratomancie` → 8080 |
+| 8150 | `intrusion.cmnemoi.com` | `website` → 8001 |
+| 8160 | `api.askneron.cmnemoi.com` | `app` → 8080 |
+| 8161 | `grafana.askneron.cmnemoi.com` | `grafana` → 3000 |
+| 8170 | `emush.cmnemoi.com` | `emush-app` → 5173 |
+| 8171 | `api.emush.cmnemoi.com` | `emush-web` → 80 |
+| 8172 | `eternaltwin.emush.cmnemoi.com` | `emush-eternaltwin` → 50320 |
+
+## Modifications pendant la migration (phase 4) : le strict minimum
+
+Principe décidé le 23/10 : on migre **à l'identique**, et les améliorations viennent après, une fois tout en ligne.
+
+Dans chaque dépôt, **une seule modification** : ajouter `ports: ["127.0.0.1:<port hôte>:<port conteneur>"]` au service exposé (voir le plan d'adressage). Pour emush, c'est trois lignes, une par service exposé.
+
+Tout le reste ne change pas :
+
+- **Labels Traefik** : conservés et ignorés (Caddy ne les lit pas).
+- **Réseau `traefik-proxy`** : Ansible crée un réseau vide de ce nom pour chaque utilisateur, donc les `external: true` restent valides.
+- **Commandes `docker compose`, `docker image prune` et `docker volume inspect`** : elles fonctionnent telles quelles avec `podman-docker` et le socket Podman de l'utilisateur.
+
+Côté CI, on ne touche qu'aux secrets et variables : hôte, port, et la nouvelle clé SSH de chaque appli.
+
+Côté serveur :
+
+| Appli | À faire |
+|---|---|
+| cafejeux | pas de CI. Ansible clone le dépôt et lance `docker compose -f compose.prod.yaml up -d` ; ensuite, mise à jour manuelle comme aujourd'hui. `php:8.4-apache` sera ≥ 8.4.27 au premier `pull` |
+| socratomancie | pas de CI. Ansible clone le dépôt, recrée le `Makefile` de déploiement, puis lance `make deploy` |
+| emush | Ansible clone `deploy-emush` avec son sous-module et dépose `.env` + `eternaltwin.local.toml` (vault). Le déploiement reste `deploy-cmnemoi.yaml` → `deploy.cmnemoi.sh`, build sur le serveur compris |
+| intrusion | ne pas recréer le dossier obsolète `~/intrusion` (clone + `.env` avec un `REDIS_PASSWORD` inutile depuis le 25/09/2025) : seul `~/www` sert |
+
+À vérifier en phase 3, sur le nouveau VPS, avant de migrer :
+
+- Podman 5 accepte `extra_hosts: host.docker.internal:host-gateway` (utilisé par sightcall et askneron) ;
+- `cap_add: SYS_PTRACE` (emush-api) et les `--wait` de `docker compose` passent en rootless ;
+- `deploy.cmnemoi.sh` fonctionne avec `podman-docker`, en particulier `docker volume inspect … Mountpoint`.
+
+## Après la migration
+
+| Appli | Changement prévu |
+|---|---|
+| toutes | supprimer les labels Traefik et le réseau `traefik-proxy` devenus inutiles |
+| askneron | garder son Jaeger : c'est la seule source de données de Grafana (`grafana/provisioning/datasources/jaegar.yml`) |
+| emush | supprimer `emush-jaeger` (et le DNS `jaeger.emush.cmnemoi.com`), puis désactiver l'export OpenTelemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`) en vérifiant que l'API démarre sans. Comprendre `cap_add: SYS_PTRACE` ou le supprimer. Construire les images en CI |
+| sightcall, askneron | supprimer `extra_hosts` s'il ne sert à rien |
+
+## Secrets à mettre dans `ansible-vault`
+
+Seuls les secrets stockés sur le serveur ; ceux des CI restent dans GitHub.
+
+| Appli | Fichier | Origine |
+|---|---|---|
+| emush | `~/www/.env` | archive du 23/10, **à faire tourner** |
+| emush | `~/www/eternaltwin.local.toml` | archive du 23/10, **à faire tourner** (secret OAuth) |
+
+## DNS (Namecheap)
+
+Pointent tous vers 51.83.69.197, TTL 1800 s : les 11 domaines ci-dessus, plus `jaeger.emush.cmnemoi.com`, à supprimer.
+
+## Réponses (23/10)
+
+- sightcall : la base est hébergée ailleurs, rien à migrer.
+- emush : le workflow utilisé est `deploy-cmnemoi.yaml` (`deploy.cmnemoi.sh`). `deploy.yaml` sert au déploiement sans Traefik partagé.
+
+## Autres améliorations pour plus tard
+
+- **Images de cafejeux et socratomancie sur GHCR**, construites en CI comme les autres, pour supprimer le `git pull` et le build sur le serveur. cafejeux : workflow dans `cmnemoi-oss/CafeJeux-Archive` (image = `php:8.4-apache` + code copié). socratomancie est sur GitLab : soit un miroir GitHub, soit une CI GitLab qui pousse sur `ghcr.io`.
+- **Ne plus copier le fichier compose par `scp`** : `DOCKER_HOST=ssh://<user>@<hôte>:<port>` dans la CI, et `docker compose` s'exécute depuis le runner contre le moteur distant. À vérifier avec Podman (le client Docker lance `docker system dial-stdio` sur le serveur, que `podman-docker` doit relayer à `podman system dial-stdio`). Limite : les montages relatifs (`./chroma` pour askneron, `.` pour cafejeux) et les `env_file` sont résolus côté runner, donc ces applis devront passer par des volumes nommés.
