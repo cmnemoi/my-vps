@@ -1,0 +1,6 @@
+all:
+  hosts:
+    production:
+      ansible_host: 51.83.69.197
+      ansible_user: cmnemoi
+      ansible_port: 49512

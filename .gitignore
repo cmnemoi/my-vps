@@ -1,0 +1,5 @@
+# Les secrets n'entrent dans Git que chiffrés (group_vars/all/vault.yml).
+*.retry
+.vault-password
+.env
+.ansible/
