@@ -93,6 +93,7 @@ Incompatibilités Podman rencontrées et leur parade :
 | `k8s-file doesn't support --log-tag` | `json-file` devient `k8s-file` sous Podman, sans option `tag` | option retirée du compose de teacher-story |
 | `start_interval as feature require Docker Engine v25` | Podman se déclare en 5.7, compose croit à un vieux Docker | `start_interval: !reset null` dans `compose.podman.yaml` (cafejeux) |
 | `unknown mount option "uid=1001"` | Podman ne connaît pas `uid=`/`gid=` sur un tmpfs | `tmpfs: !override` avec l'option `U` (socratomancie) |
+| après un reboot, seuls les conteneurs `restart: always` reviennent | `podman-restart.service` ne relance que `always` | surcharge systemd qui ajoute `unless-stopped` (rôle `podman`) |
 | `Failed to set permissions on the temporary files` (Ansible) | pas de `setfacl` pour passer les fichiers à un utilisateur non privilégié | paquet `acl` dans le rôle `system` |
 
 ## Après la migration
