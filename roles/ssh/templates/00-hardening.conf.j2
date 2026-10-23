@@ -2,10 +2,9 @@
 Port {{ ssh_port }}
 {% if is_first_bootstrap %}
 Port {{ initial_ssh_port }}
-AllowUsers {{ admin_user }} {{ cloud_image_user }}
-{% else %}
-AllowUsers {{ admin_user }}
 {% endif %}
+# Les CI des applis se connectent avec l'utilisateur de leur appli.
+AllowUsers {{ ([admin_user] + app_users + ([cloud_image_user] if is_first_bootstrap else [])) | join(' ') }}
 PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no

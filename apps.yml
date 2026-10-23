@@ -1,0 +1,7 @@
+---
+# Prépare l'hébergement de chaque appli de group_vars/all/main.yml ; les applis se déploient ensuite elles-mêmes.
+- name: Héberger les applis
+  hosts: production
+  become: true
+  roles:
+    - app_hosting

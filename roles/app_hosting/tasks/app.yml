@@ -1,0 +1,50 @@
+---
+- name: Créer l'utilisateur de l'appli · {{ app.name }}
+  ansible.builtin.user:
+    name: "{{ app.name }}"
+    shell: /bin/bash
+  register: app_hosting_account
+
+- name: Autoriser l'admin à se connecter avec l'utilisateur de l'appli · {{ app.name }}
+  ansible.posix.authorized_key:
+    user: "{{ app.name }}"
+    key: "{{ admin_ssh_public_keys | join('\n') }}"
+    exclusive: true
+
+- name: Garder les services de l'appli actifs sans session ouverte · {{ app.name }}
+  ansible.builtin.command: loginctl enable-linger {{ app.name }}
+  args:
+    creates: /var/lib/systemd/linger/{{ app.name }}
+
+- name: Démarrer le gestionnaire systemd de l'appli · {{ app.name }}
+  ansible.builtin.systemd_service:
+    name: user@{{ app_hosting_account.uid }}.service
+    state: started
+
+- name: Activer le socket Podman et le redémarrage des conteneurs au boot · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ app_hosting_account.uid }}
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    enabled: true
+    state: "{{ 'started' if item.endswith('.socket') else omit }}"
+  loop: [podman.socket, podman-restart.service]
+
+# Les compose des applis déclarent `traefik-proxy` en `external: true` (voir D8 dans PLAN.md).
+- name: Créer le réseau attendu par le compose de l'appli · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ app_hosting_account.uid }}
+  containers.podman.podman_network:
+    name: traefik-proxy
+
+- name: Router les domaines de l'appli vers ses ports locaux · {{ app.name }}
+  ansible.builtin.template:
+    src: site.caddy.j2
+    dest: /etc/caddy/sites/{{ app.name }}.caddy
+    mode: "0644"
+  notify: Recharger Caddy

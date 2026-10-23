@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+{% for route in app.routes %}
+{{ route.domain }} {
+	reverse_proxy 127.0.0.1:{{ route.port }}
+}
+{% endfor %}
