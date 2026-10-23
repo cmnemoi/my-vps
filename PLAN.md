@@ -104,24 +104,18 @@ Voir `AUDIT.md`. L'archive du 23/10 sur la partition Data est définitive. La r�
 
 Résultat : `docs/inventaire-applis.md` et `group_vars/all/main.yml`.
 
-### Phase 3 — Réinstallation et `bootstrap.yml` — 1 à 2 journées
+### Phase 3 — Réinstallation et `bootstrap.yml` — ✅ faite le 23/10
 
-0. ✅ Réparer Ansible en local : Python 3.13 épinglé dans `mise.toml` (Ansible plante sous 3.15).
-1. Générer une **nouvelle** clé SSH admin et une clé de secours stockée hors ligne, puis créer `group_vars/all/vault.yml` (voir `README.md`).
-2. ✅ `verify.yml` : assertions écrites. Les lancer sur la machine réinstallée et les voir échouer.
-3. Réinstaller le VPS sous Ubuntu 26.04 avec la clé admin : `ovhcloud vps reinstall vps-60968ff6.vps.ovh.net --image-id 814bc778-a8c3-4f43-b256-3cb47746c95d --public-ssh-key "$(cat ~/.ssh/cmnemoi-production.pub)"`. **Efface le disque.**
-4. ✅ `bootstrap.yml` (écrit, à faire passer au vert) :
-   - mises à jour et `unattended-upgrades` (avec redémarrage automatique la nuit) ;
-   - utilisateur admin, puis durcissement SSH (port 49512, sans mot de passe, sans root) ;
-   - UFW ;
-   - `fail2ban` sur sshd ;
-   - Podman 5, `podman-docker`, `docker-compose` v2 ;
-   - Caddy depuis le dépôt officiel ;
-   - swap de 2 Go.
-4. Sur SSH, toujours vérifier la nouvelle connexion dans un second terminal avant de fermer la première.
-5. Lancer deux fois, vérifier l'idempotence, redémarrer, relancer `verify.yml`.
+Ubuntu 26.04 LTS réinstallé ; `bootstrap.yml` en deux passages (`ubuntu` sur le port 22, puis `cmnemoi` sur le 49512). `verify.yml` : rouge sur la machine vierge, vert après le bootstrap et après un reboot. Un troisième passage donne `changed=0`.
 
-**Fini quand** `verify.yml` passe au vert après un reboot et qu'un deuxième passage donne `changed=0`.
+Appris en route :
+
+- Ansible plante sous Python 3.15 : Python 3.13 est épinglé dans `mise.toml`.
+- Ubuntu 26.04 utilise `sudo-rs`, qui ne gère pas l'invite de mot de passe d'Ansible : `ansible_become_exe: sudo.ws` dans l'inventaire.
+- SSH y est activé par socket : le rôle `ssh` repasse sur `ssh.service` pour que le port de `sshd_config` s'applique.
+- Le mot de passe du vault est lu dans le trousseau GNOME ; le mot de passe sudo est dans le vault (`README.md`).
+
+Reste à vérifier sur un utilisateur rootless, au début de la phase 4 : `host-gateway`, `SYS_PTRACE`, `docker compose --wait` et `deploy.cmnemoi.sh` avec `podman-docker` (voir `docs/inventaire-applis.md`).
 
 ### Phase 4 — `apps.yml` et migration appli par appli — 2 à 4 journées
 
