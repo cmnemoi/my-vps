@@ -72,6 +72,29 @@ Vérifié le 23/10 en rootless, en tant que `monster-hotel` :
 - ✅ `docker compose up --wait` attend le healthcheck ;
 - ⏳ `deploy.cmnemoi.sh` avec `podman-docker` : à tester avec emush.
 
+## Migration (phase 4), état au 23/10
+
+| Appli | Déployée par | Changement dans le dépôt | Données restaurées | État |
+|---|---|---|---|---|
+| monster-hotel | Ansible (dépôt **archivé** sur GitHub, plus de CI) | aucun | — | ✅ |
+| teacher-story | sa CD | `ports:` + retrait de l'option de log `tag` | — | ✅ |
+| sightcall | sa CD | `ports:` | — (base externe) | ✅ |
+| cafejeux | Ansible | aucun | — | ✅ |
+| socratomancie | Ansible | aucun | — | ✅ |
+| intrusion | sa CD | `ports:` | volume Redis (84 clés) | ✅ |
+| askneron | sa CD | `ports:` ×2 | `chroma/` (854 documents), volume Grafana | ✅ |
+| emush | sa CD (`deploy-cmnemoi.yaml`) | à faire | Postgres, clés JWT | ⏳ |
+
+Incompatibilités Podman rencontrées et leur parade :
+
+| Symptôme | Cause | Parade |
+|---|---|---|
+| `rootless netns: kill network process: permission denied` à chaque recréation | bug Ubuntu LP#2154379 : AppArmor bloque le SIGTERM de podman vers pasta | règle `signal (receive) peer=podman` dans `abstractions/base.d` (rôle `podman`) |
+| `k8s-file doesn't support --log-tag` | `json-file` devient `k8s-file` sous Podman, sans option `tag` | option retirée du compose de teacher-story |
+| `start_interval as feature require Docker Engine v25` | Podman se déclare en 5.7, compose croit à un vieux Docker | `start_interval: !reset null` dans `compose.podman.yaml` (cafejeux) |
+| `unknown mount option "uid=1001"` | Podman ne connaît pas `uid=`/`gid=` sur un tmpfs | `tmpfs: !override` avec l'option `U` (socratomancie) |
+| `Failed to set permissions on the temporary files` (Ansible) | pas de `setfacl` pour passer les fichiers à un utilisateur non privilégié | paquet `acl` dans le rôle `system` |
+
 ## Après la migration
 
 | Appli | Changement prévu |
