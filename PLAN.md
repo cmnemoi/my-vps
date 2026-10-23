@@ -20,7 +20,7 @@ L'audit a révélé plusieurs choses que la discussion ChatGPT ne savait pas :
 
 | Proposition ChatGPT | Mon avis | Pourquoi |
 |---|---|---|
-| Effacer et réinstaller le VPS actuel | **Commander un nouveau VPS plus petit, migrer, puis résilier l'ancien** | OVH ne permet pas de réduire l'offre d'un VPS, et 24 Go, c'est 3 à 6 fois trop. Construire en parallèle permet de tester les playbooks sur une machine vierge sans pression, puis de basculer appli par appli par DNS. L'échéance du 01/11 tombe bien. |
+| Effacer et réinstaller le VPS actuel | **D'accord** (après discussion, voir D2) | J'avais proposé de commander un VPS plus petit, mais OVH n'en avait plus en stock le 23/10. Réinstaller sur place a un avantage : les domaines pointent déjà vers cette IP, donc aucune bascule DNS. Passer plus tard sur une offre plus petite prendra une heure grâce aux playbooks, et ce sera la preuve de reproductibilité (phase 7). |
 | Tout reconstruire avant de remettre en ligne | **D'accord** (après discussion) | J'avais proposé une remise en ligne provisoire de l'ancien serveur avec PHP patché. Sans trafic réel, elle n'apporte rien et maintiendrait en ligne un OS hors support. L'ancien serveur reste éteint. |
 | Podman rootless | **D'accord, c'est le vrai correctif de « groupe docker = root »** | Un conteneur compromis ne donne plus root sur l'hôte, et chaque appli reste isolée sous son utilisateur. Bonus : UFW redevient efficace, puisque Docker rootful contournait le pare-feu. |
 | Garder le modèle actuel avec Traefik | **Remplacer Traefik par Caddy installé sur l'hôte, avec une configuration statique** | Avec Podman rootless, chaque utilisateur a son propre socket : Traefik ne peut plus découvrir les conteneurs des autres. Caddy en service systemd, avec une route par domaine vers `127.0.0.1:<port>`, est plus simple, journalise l'IP réelle des clients (impossible aujourd'hui, ce qui a limité l'audit) et gère le HTTPS seul. Ansible génère le `Caddyfile` à partir de la liste des applis. |
@@ -38,13 +38,13 @@ L'audit a révélé plusieurs choses que la discussion ChatGPT ne savait pas :
 | # | Question | Décision |
 |---|---|---|
 | D1 | Remettre l'ancien serveur en ligne, patché, pendant la reconstruction ? | ✅ **Non** (23/10) : pas de trafic, on prend le temps. |
-| D2 | Taille du nouveau VPS ? | ✅ **Plus petit que l'actuel** (23/10), agrandi plus tard si un projet le demande. Viser ~8 Go de RAM et ≥ 80 Go de disque ; choisir l'offre exacte au moment de la commande. |
+| D2 | Quel VPS ? | ✅ **Le VPS actuel, réinstallé** (23/10). Le VPS-2 2027 (4 vCPU, 8 Go, 75 Go, 8,49 € HT/mois) était en rupture de stock, et Hetzner a été écarté. On gardera la VPS-3 2026 (~20 € HT/mois) jusqu'au retour du stock, puis on migrera grâce aux playbooks. |
 | D3 | Garder Jaeger (×2) et Grafana en production ? | ✅ **Garder Grafana askneron** (23/10), **donc aussi le Jaeger d'askneron**, qui est sa seule source de données. Supprimer le Jaeger d'emush **après** la migration (D8). |
 | D4 | cafejeux : garder PHP ou passer en site statique ? | ✅ **On garde tel quel** (23/10) : le code ne t'appartient pas. On le migre comme les autres, en `php:8.4-apache` à jour. |
 | D5 | Destination des sauvegardes hors VPS ? | ✅ **OVH Object Storage** (compatible S3), avec `restic`. |
 | D6 | Sudo sans mot de passe pour l'admin ? | ✅ **Non** : sudo avec mot de passe, et Ansible lancé avec `-K`. |
 | D8 | Que changer dans les dépôts pendant la migration ? | ✅ **Le strict minimum** (23/10) : une ligne `ports:` par service exposé, plus les secrets CI. Les améliorations (images de cafejeux et socratomancie sur GHCR, `DOCKER_HOST=ssh://` au lieu de `scp`, suppression des labels Traefik et du Jaeger d'emush) viennent après. Détail dans `docs/inventaire-applis.md`. |
-| D7 | Que faire de l'ancien VPS au 01/11 ? | ✅ **Résiliation** (23/10) : `deleteAtExpiration` activé, le VPS et son backup OVH seront supprimés le 01/11. Pas de seconde copie de l'archive. |
+| D7 | Que faire de l'ancien VPS au 01/11 ? | ✅ **On le garde** (23/10, remplace la résiliation décidée plus tôt le même jour) : renouvellement mensuel réactivé, `deleteAtExpiration` revenu à `false`. |
 
 ## Architecture cible
 
@@ -92,32 +92,25 @@ Conformément à `AGENTS.md`, chaque lot commence par ses assertions dans `verif
 - **l'idempotence** : un deuxième passage doit donner `changed=0` ;
 - `verify.yml` vérifie l'état réel : SSH sans mot de passe, UFW actif, aucun utilisateur dans un groupe privilégié, `linger` actif, conteneurs en rootless, chaque domaine répond en HTTPS avec un certificat valide, tout redémarre après un reboot.
 
-Le nouveau VPS sert d'environnement de test tant que le DNS ne pointe pas dessus.
+Pas de machine jetable : le VPS réinstallé sert à la fois de cible de test et de production. Ce n'est pas un problème tant que les applis sont coupées.
 
 ## Phases
 
 ### Phase 1 — Archivage — ✅ fait le 23/10
 
-Voir `AUDIT.md`. L'ancien serveur reste éteint : l'archive du 23/10 sur la partition Data est définitive, et c'est la seule copie des données après le 01/11.
+Voir `AUDIT.md`. L'archive du 23/10 sur la partition Data est définitive. La réinstallation efface le disque : à partir de là, l'archive et les points de restauration du backup automatisé OVH sont les seules copies de l'ancien système.
 
 ### Phase 2 — Inventaire des déploiements — ✅ fait le 23/10
 
-Résultat : `docs/inventaire-applis.md` et `group_vars/all/main.yml`. Deux points restent ouverts, listés en fin d'inventaire.
+Résultat : `docs/inventaire-applis.md` et `group_vars/all/main.yml`.
 
-Pour chaque appli, relever dans son dépôt le workflow CI de déploiement, les fichiers Compose utilisés, les variables attendues, les volumes, les ports internes et les healthchecks. En sortie : remplir `group_vars/all/main.yml`. Points à éclaircir :
+### Phase 3 — Réinstallation et `bootstrap.yml` — 1 à 2 journées
 
-- `emush` et `socratomancie` construisent leurs images sur le serveur ;
-- `intrusion` a deux dossiers (`www` et un clone `intrusion`) ;
-- `.env` d'askneron dans un format non standard.
-
-**Fini quand** chaque appli a une fiche (domaines, port, image, données, secrets, workflow) et que le plan de bascule est validé.
-
-### Phase 3 — Nouveau VPS et `bootstrap.yml` — 1 à 2 journées
-
-0. Réparer Ansible en local : `mise` l'a installé sous Python 3.15, qui le casse (`module 'dataclasses' has no attribute '_is_type'`). Épingler une version de Python compatible dans `mise.toml`.
-1. Commander le VPS (D2), sous Ubuntu 26.04, avec une **nouvelle** clé SSH admin et une clé de secours stockée hors ligne.
-2. `verify.yml` : écrire les assertions sur l'hôte et les voir échouer.
-3. `bootstrap.yml` :
+0. ✅ Réparer Ansible en local : Python 3.13 épinglé dans `mise.toml` (Ansible plante sous 3.15).
+1. Générer une **nouvelle** clé SSH admin et une clé de secours stockée hors ligne, puis créer `group_vars/all/vault.yml` (voir `README.md`).
+2. ✅ `verify.yml` : assertions écrites. Les lancer sur la machine réinstallée et les voir échouer.
+3. Réinstaller le VPS sous Ubuntu 26.04 avec la clé admin : `ovhcloud vps reinstall vps-60968ff6.vps.ovh.net --image-id 814bc778-a8c3-4f43-b256-3cb47746c95d --public-ssh-key "$(cat ~/.ssh/cmnemoi-production.pub)"`. **Efface le disque.**
+4. ✅ `bootstrap.yml` (écrit, à faire passer au vert) :
    - mises à jour et `unattended-upgrades` (avec redémarrage automatique la nuit) ;
    - utilisateur admin, puis durcissement SSH (port 49512, sans mot de passe, sans root) ;
    - UFW ;
@@ -141,17 +134,14 @@ Pour chaque appli :
 1. Ajouter ses assertions dans `verify.yml` : utilisateur, linger, port local qui répond, route Caddy.
 2. L'ajouter à `main.yml` et ses secrets à `vault.yml`, puis lancer `apps.yml`.
 3. Dans le dépôt de l'appli, ajouter **uniquement** la ligne `ports: ["127.0.0.1:<port>:<port conteneur>"]` (D8). Labels et réseau `traefik-proxy` restent, Ansible crée ce réseau vide pour chaque utilisateur.
-4. Pointer le secret de déploiement de la CI vers le nouveau VPS et déployer.
+4. Mettre à jour le port et la clé SSH dans les secrets de la CI (l'IP ne change pas), puis déployer.
 5. Restaurer les données :
    - `pg_restore` pour emush et eternaltwin : on reconstruit la base, pas besoin de copier les fichiers bruts, ce qui évite les problèmes d'UID en rootless ;
    - copie du `dump.rdb` pour intrusion ;
    - dossier `chroma/` pour askneron.
-6. Test sans DNS : `curl --resolve <domaine>:443:<nouvelle IP>`. Le certificat Let's Encrypt ne peut pas encore être émis : utiliser `tls internal` pour ce test, ou passer d'abord par un sous-domaine `*.new.cmnemoi.com`.
-7. Bascule : modifier l'enregistrement A chez Namecheap, attendre le TTL, vérifier le certificat et l'accès réel.
+6. Vérifier le certificat Let's Encrypt et l'accès réel : les domaines pointent déjà vers ce VPS, il n'y a aucun DNS à changer.
 
-Comme tout est déjà coupé, aucune fenêtre de maintenance n'est nécessaire : on peut basculer le DNS dès que l'appli répond sur le nouveau VPS.
-
-**Fini quand** tous les domaines pointent vers le nouveau VPS, `verify.yml` passe, et que reboot puis `verify.yml` passent aussi.
+**Fini quand** tous les domaines répondent en HTTPS, `verify.yml` passe, et que reboot puis `verify.yml` passent aussi.
 
 ### Phase 5 — Sauvegardes et maintenance — 1 journée
 
@@ -162,11 +152,13 @@ Comme tout est déjà coupé, aucune fenêtre de maintenance n'est nécessaire :
 
 **Fini quand** une restauration a été faite depuis `restic` sur une machine vierge et que la procédure est documentée.
 
-### Phase 6 — Fermeture de l'ancien VPS
+### Phase 6 — Passage sur une offre plus petite (quand le stock OVH revient)
 
-✅ Programmée le 23/10 : suppression automatique par OVH le 01/11/2026. Conserver l'archive du 23/10 au moins jusqu'à la fin de la phase 5.
+1. Commander un VPS-2 (ou équivalent) et y lancer `bootstrap.yml` puis `apps.yml`.
+2. Restaurer les données depuis `restic` (phase 5).
+3. Basculer les enregistrements A chez Namecheap (TTL 1800 s), vérifier, puis résilier la VPS-3 2026.
 
-Pour annuler avant le 01/11 : `ovhcloud vps service-info edit vps-60968ff6.vps.ovh.net --renew-automatic --renew-period 1`, puis vérifier que `deleteAtExpiration` est revenu à `false`.
+C'est aussi la preuve de reproductibilité de la phase 7.
 
 ### Phase 7 — Preuve de reproductibilité
 
@@ -174,7 +166,7 @@ Sur une VM jetable, ou le jour d'une vraie réinstallation : `bootstrap.yml` + `
 
 ## Calendrier indicatif
 
-Pas d'échéance : phases 2 → 3 → 4 → 5 → 7 à ton rythme. L'ancien VPS disparaît le 01/11 quoi qu'il arrive (phase 6).
+Pas d'échéance : phases 3 → 4 → 5 à ton rythme, puis 6 et 7 quand le stock OVH revient.
 
 ## Risques
 
@@ -184,5 +176,5 @@ Pas d'échéance : phases 2 → 3 → 4 → 5 → 7 à ton rythme. L'ancien VPS 
 | Workflows CI qui supposent Docker (`docker network`, `docker login ghcr.io`) | Phase 2 ; `podman-docker` couvre la plupart des commandes |
 | Se bloquer hors de SSH | Second terminal, clé de secours, console KVM OVH (`ovhcloud vps get-console-url`) |
 | Oubli d'une donnée ou d'un secret | Archive du 23/10 (`/home`, `/etc` et tous les volumes Docker) conservée jusqu'à la fin de la phase 5 |
-| Perte de l'archive du 23/10, seul exemplaire après le 01/11 | Risque accepté (D7) : les données sont celles d'applis sans trafic |
+| Perte de l'archive du 23/10 | Les points de restauration du backup automatisé OVH restent disponibles ; données d'applis sans trafic |
 | Compromission en mémoire passée inaperçue | Rotation des secrets emush (phase 4) ; aucun binaire de l'ancien serveur réutilisé |
