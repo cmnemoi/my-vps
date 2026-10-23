@@ -6,3 +6,5 @@ all:
       ansible_port: 49512
       ansible_ssh_private_key_file: ~/.ssh/cmnemoi-production
       ansible_ssh_common_args: -o IdentitiesOnly=yes
+      # Ubuntu 26.04 utilise sudo-rs, qui ne gère pas l'invite de mot de passe d'Ansible : on passe par le sudo classique.
+      ansible_become_exe: sudo.ws
