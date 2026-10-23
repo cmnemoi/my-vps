@@ -1,6 +1,7 @@
 ---
 admin_user: cmnemoi
-admin_password_hash: "{{ vault_admin_password_hash }}"
+admin_password: "{{ vault_admin_password }}"
+ansible_become_password: "{{ admin_password }}"
 # Clé de tous les jours + clé de secours stockée hors ligne.
 admin_ssh_public_keys:
   - "{{ lookup('ansible.builtin.file', 'files/ssh/admin.pub') }}"

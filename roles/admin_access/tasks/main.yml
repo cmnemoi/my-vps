@@ -5,7 +5,8 @@
     groups: [sudo]
     append: true
     shell: /bin/bash
-    password: "{{ admin_password_hash }}"
+    # Sel dérivé de l'hôte : le même hash à chaque passage, donc pas de faux changement.
+    password: "{{ admin_password | password_hash('sha512', 65534 | random(seed=inventory_hostname) | string) }}"
     update_password: always
 
 - name: N'autoriser que les clés SSH de l'administrateur

@@ -11,25 +11,29 @@ mise exec -- ansible-galaxy collection install -r requirements.yml -p .ansible/c
 
 ## Secrets
 
-Deux mots de passe, **à garder uniquement dans ton gestionnaire de mots de passe** :
+Deux mots de passe, à garder dans ton gestionnaire de mots de passe :
 
-| Mot de passe | Sert à | Où il apparaît |
+| Mot de passe | Sert à | Où il est stocké |
 |---|---|---|
-| sudo de `cmnemoi` | `sudo` sur le serveur ; Ansible le demande (`BECOME password`) | nulle part en clair : seul son **hash** est stocké, chiffré, dans `group_vars/all/vault.yml` (`vault_admin_password_hash`) |
-| vault | déchiffrer `group_vars/all/vault.yml` ; Ansible le demande (`Vault password`) | nulle part |
+| vault | déchiffrer `group_vars/all/vault.yml` | trousseau GNOME, lu par `scripts/vault-password-from-keyring.sh` |
+| sudo de `cmnemoi` | `sudo` sur le serveur ; Ansible l'utilise pour `become` | chiffré dans `group_vars/all/vault.yml` (`vault_admin_password`) ; le hash posé sur le serveur en est dérivé |
 
-Créer le vault (dans un terminal à toi, car les deux commandes posent des questions) :
+Mise en place, une fois, dans un terminal à toi :
 
 ```sh
+sudo apt install libsecret-tools
+secret-tool store --label='my-vps vault' service my-vps account ansible-vault   # demande le mot de passe du vault
 cd ~/code/my-vps
-printf "vault_admin_password_hash: '%s'\n" "$(openssl passwd -6)" > /dev/shm/vault.yml   # demande le mot de passe sudo
-mise exec -- ansible-vault encrypt --output group_vars/all/vault.yml /dev/shm/vault.yml  # demande le mot de passe du vault
-shred -u /dev/shm/vault.yml
+mise exec -- ansible-vault edit group_vars/all/vault.yml
 ```
 
-Le fichier en clair passe par `/dev/shm`, qui est en mémoire : il n'est jamais écrit sur le disque.
+Contenu attendu du vault :
 
-Le modifier plus tard : `mise exec -- ansible-vault edit group_vars/all/vault.yml`.
+```yaml
+vault_admin_password: '<mot de passe sudo>'
+```
+
+Tant que ta session GNOME est déverrouillée, Ansible (et Claude Code) peut déchiffrer le vault sans rien te demander.
 
 ## Clés SSH
 
