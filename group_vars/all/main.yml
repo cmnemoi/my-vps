@@ -73,3 +73,6 @@ apps:
       - postgres_database: emush
       - postgres_database: eternaltwin.prod
       - volume: jwt-keys
+
+# Chaque appli tourne sous un utilisateur Unix du même nom, en Podman rootless.
+app_users: "{{ apps | map(attribute='name') | list }}"

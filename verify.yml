@@ -18,14 +18,19 @@
       changed_when: false
       check_mode: false
 
-    - name: SSH n'accepte que l'admin, par clé, sur le port prévu
+    - name: SSH n'accepte que l'admin et les applis, par clé, sur le port prévu
+      vars:
+        allowed_ssh_users: >-
+          {{ effective_sshd_config.stdout_lines | select('match', '^allowusers ')
+             | map('regex_replace', '^allowusers ', '') | sort }}
       ansible.builtin.assert:
         that:
           - "'port ' ~ ssh_port in effective_sshd_config.stdout_lines"
           - "'passwordauthentication no' in effective_sshd_config.stdout_lines"
           - "'kbdinteractiveauthentication no' in effective_sshd_config.stdout_lines"
           - "'permitrootlogin no' in effective_sshd_config.stdout_lines"
-          - "'allowusers ' ~ admin_user in effective_sshd_config.stdout_lines"
+          - allowed_ssh_users == ([admin_user] + app_users) | sort
+        fail_msg: "Utilisateurs autorisés en SSH : {{ allowed_ssh_users }}"
 
     - name: Lire les comptes et les groupes
       ansible.builtin.getent:
@@ -148,3 +153,37 @@
     - name: Caddy vient du dépôt officiel, pas de la version figée d'Ubuntu
       ansible.builtin.assert:
         that: caddy_version.stdout.split()[0] | regex_replace('^v', '') is version('2.10', '>=')
+
+- name: Vérifier l'hébergement des applis
+  hosts: production
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Vérifier l'utilisateur de chaque appli
+      ansible.builtin.include_tasks: verify/app_user.yml
+      loop: "{{ apps }}"
+      loop_control:
+        loop_var: app
+        label: "{{ app.name }}"
+
+    - name: Lire la configuration chargée par Caddy
+      ansible.builtin.uri:
+        url: http://localhost:2019/config/apps/http/servers
+        return_content: true
+      register: caddy_servers
+
+    - name: Caddy route chaque domaine vers le port local de son appli
+      vars:
+        configured_routes: >-
+          {{ caddy_servers.json.values() | map(attribute='routes') | flatten
+             | selectattr('match', 'defined') | map('to_json') | list }}
+        routes_for_domain: "{{ configured_routes | select('search', ('\"' ~ route.domain ~ '\"') | regex_escape) | list }}"
+      ansible.builtin.assert:
+        that:
+          - routes_for_domain | length == 1
+          - ('"127.0.0.1:' ~ route.port ~ '"') in routes_for_domain[0]
+        fail_msg: "{{ route.domain }} → {{ routes_for_domain | map('truncate', 300) }}"
+      loop: "{{ apps | map(attribute='routes') | flatten }}"
+      loop_control:
+        loop_var: route
+        label: "{{ route.domain }} → 127.0.0.1:{{ route.port }}"

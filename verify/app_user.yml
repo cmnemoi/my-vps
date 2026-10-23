@@ -1,0 +1,74 @@
+---
+- name: Lire le compte de l'appli {{ app.name }}
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ app.name }}"
+  failed_when: false
+
+- name: L'appli a son propre compte · {{ app.name }}
+  ansible.builtin.assert:
+    that: app.name in ansible_facts.getent_passwd | default({})
+    fail_msg: "Pas d'utilisateur {{ app.name }}"
+
+- name: Lire les plages d'UID et de GID délégués · {{ app.name }}
+  ansible.builtin.command: grep -c '^{{ app.name }}:' /etc/subuid /etc/subgid
+  register: subordinate_ranges
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Lire l'état de linger · {{ app.name }}
+  ansible.builtin.stat:
+    path: /var/lib/systemd/linger/{{ app.name }}
+  register: linger
+
+- name: L'appli peut lancer des conteneurs rootless qui survivent aux déconnexions · {{ app.name }}
+  ansible.builtin.assert:
+    that:
+      - subordinate_ranges.stdout_lines | map('regex_replace', '^.*:', '') | map('int') | min > 0
+      - linger.stat.exists
+    fail_msg: "plages subuid/subgid : {{ subordinate_ranges.stdout_lines }}, linger : {{ linger.stat.exists }}"
+
+- name: Lire les services utilisateur · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ ansible_facts.getent_passwd[app.name][1] }}
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+  register: user_services
+  loop: [podman.socket, podman-restart.service]
+
+- name: Le socket Podman est actif et les conteneurs redémarrent au boot · {{ app.name }}
+  vars:
+    podman_socket: "{{ user_services.results[0].status }}"
+    podman_restart: "{{ user_services.results[1].status }}"
+  ansible.builtin.assert:
+    that:
+      - podman_socket.ActiveState == 'active'
+      - podman_socket.UnitFileState == 'enabled'
+      - podman_restart.UnitFileState == 'enabled'
+    fail_msg: >-
+      podman.socket : {{ podman_socket.ActiveState }} / {{ podman_socket.UnitFileState }},
+      podman-restart : {{ podman_restart.UnitFileState }}
+
+- name: Lire le mode de Podman et les réseaux · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ ansible_facts.getent_passwd[app.name][1] }}
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - podman info --format {{ '{{' }}.Host.Security.Rootless{{ '}}' }}
+    - podman network ls --format {{ '{{' }}.Name{{ '}}' }}
+  register: podman_state
+  changed_when: false
+  check_mode: false
+
+# Les compose des applis déclarent `traefik-proxy` en `external: true` (voir D8 dans PLAN.md).
+- name: Podman est rootless et le réseau traefik-proxy attendu par le compose existe · {{ app.name }}
+  ansible.builtin.assert:
+    that:
+      - podman_state.results[0].stdout == 'true'
+      - "'traefik-proxy' in podman_state.results[1].stdout_lines"
