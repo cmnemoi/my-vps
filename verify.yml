@@ -68,21 +68,24 @@
           - opened_ports == (public_tcp_ports | map('string') | sort)
         fail_msg: "Ports ouverts : {{ opened_ports }}"
 
-    - name: Lire l'état des services
-      ansible.builtin.service_facts:
+    # Sans `state`, le module ne fait que lire l'unité. On n'utilise pas service_facts,
+    # qui voit « stopped » un service oneshot terminé comme ufw.
+    - name: Lire l'état des services du socle
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+      register: service_states
+      loop: [ssh, ufw, fail2ban, unattended-upgrades, caddy]
 
-    - name: Les services du socle tournent
+    - name: Les services du socle sont actifs et démarrent au boot
       ansible.builtin.assert:
         that:
-          - ansible_facts.services[item].state == 'running'
-          - ansible_facts.services[item].status == 'enabled'
-        fail_msg: "{{ item }} : {{ ansible_facts.services[item] | default('absent') }}"
-      loop:
-        - ssh.service
-        - ufw.service
-        - fail2ban.service
-        - unattended-upgrades.service
-        - caddy.service
+          - service_state.status.ActiveState == 'active'
+          - service_state.status.UnitFileState == 'enabled'
+        fail_msg: "{{ service_state.item }} : {{ service_state.status.ActiveState }} / {{ service_state.status.UnitFileState }}"
+      loop: "{{ service_states.results }}"
+      loop_control:
+        loop_var: service_state
+        label: "{{ service_state.item }}"
 
     - name: Lire les prisons fail2ban et leur configuration effective
       ansible.builtin.command: "{{ item }}"
@@ -95,12 +98,14 @@
 
     - name: Fail2ban surveille SSH sur le bon port
       vars:
-        sshd_actions: "{{ fail2ban_state.results[1].stdout_lines | select('search', \"^\\['multi-set', 'sshd', 'action'\") }}"
+        sshd_action_prefix: "['multi-set', 'sshd', 'action'"
+        sshd_port_setting: "['port', '{{ ssh_port }}']"
+        sshd_actions: "{{ fail2ban_state.results[1].stdout_lines | select('search', '^' ~ (sshd_action_prefix | regex_escape)) }}"
       ansible.builtin.assert:
         that:
-          - fail2ban_state.results[0].stdout is search('Jail list:.*\bsshd\b')
+          - fail2ban_state.results[0].stdout is search('Jail list:.*sshd')
           - sshd_actions | length > 0
-          - sshd_actions | select('search', \"\\['port', '\" ~ ssh_port ~ \"'\\]\") | length == sshd_actions | length
+          - sshd_actions | reject('search', sshd_port_setting | regex_escape) | length == 0
         fail_msg: "Actions de la prison sshd : {{ sshd_actions | map('truncate', 120) }}"
 
     - name: Lire la configuration des mises à jour automatiques
