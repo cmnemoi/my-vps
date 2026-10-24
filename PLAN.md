@@ -117,25 +117,15 @@ Appris en route :
 
 Reste à vérifier sur un utilisateur rootless, au début de la phase 4 : `host-gateway`, `SYS_PTRACE`, `docker compose --wait` et `deploy.cmnemoi.sh` avec `podman-docker` (voir `docs/inventaire-applis.md`).
 
-### Phase 4 — `apps.yml` et migration appli par appli — 2 à 4 journées
+### Phase 4 — `apps.yml` et migration appli par appli — ✅ faite le 24/10
 
-Ordre, de la plus simple à la plus complexe : monster-hotel → teacher-story → sightcall → cafejeux → socratomancie → intrusion → askneron → emush. Le site personnel s'ajoute ensuite de la même façon : une entrée dans `main.yml`, un dépôt et sa CI.
+Les 8 applis et leurs 11 domaines répondent en HTTPS, et tout revient seul après un reboot (`verify.yml` au vert, avant et après). `apps.yml` est idempotent.
 
-Rotation des secrets emush lors de sa migration : `APP_SECRET`, `JWT_*` et paire de clés JWT, `OAUTH_SECRET_ID` côté Eternaltwin, `POSTGRES_PASSWORD`, `VAPID_*`, webhook Discord.
+- `app_hosting` : un utilisateur Podman rootless par appli (linger, socket, `podman-restart`, réseau `traefik-proxy` vide), une route Caddy par domaine, une clé de déploiement par CI.
+- `app_deployment` : Ansible déploie les applis sans CI (cafejeux, socratomancie, monster-hotel dont le dépôt est archivé), avec `compose.ports.yaml` et `compose.podman.yaml` à côté du compose du dépôt.
+- emush : clone et secrets (tous renouvelés, dans le vault) posés par Ansible ; bases restaurées par `pg_restore` ; déploiement par `deploy-cmnemoi.yaml` en `legacy`.
 
-Pour chaque appli :
-
-1. Ajouter ses assertions dans `verify.yml` : utilisateur, linger, port local qui répond, route Caddy.
-2. L'ajouter à `main.yml` et ses secrets à `vault.yml`, puis lancer `apps.yml`.
-3. Dans le dépôt de l'appli, ajouter **uniquement** la ligne `ports: ["127.0.0.1:<port>:<port conteneur>"]` (D8). Labels et réseau `traefik-proxy` restent, Ansible crée ce réseau vide pour chaque utilisateur.
-4. Mettre à jour le port et la clé SSH dans les secrets de la CI (l'IP ne change pas), puis déployer.
-5. Restaurer les données :
-   - `pg_restore` pour emush et eternaltwin : on reconstruit la base, pas besoin de copier les fichiers bruts, ce qui évite les problèmes d'UID en rootless ;
-   - copie du `dump.rdb` pour intrusion ;
-   - dossier `chroma/` pour askneron.
-6. Vérifier le certificat Let's Encrypt et l'accès réel : les domaines pointent déjà vers ce VPS, il n'y a aucun DNS à changer.
-
-**Fini quand** tous les domaines répondent en HTTPS, `verify.yml` passe, et que reboot puis `verify.yml` passent aussi.
+Détail, incompatibilités Podman et parades : `docs/inventaire-applis.md`.
 
 ### Phase 5 — Sauvegardes et maintenance — 1 journée
 

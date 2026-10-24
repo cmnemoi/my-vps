@@ -70,7 +70,7 @@ Vérifié le 23/10 en rootless, en tant que `monster-hotel` :
 - ✅ `extra_hosts: host.docker.internal:host-gateway` → `169.254.1.2` (l'hôte vu par `pasta`) ;
 - ✅ `cap_add: SYS_PTRACE` est accordé ;
 - ✅ `docker compose up --wait` attend le healthcheck ;
-- ⏳ `deploy.cmnemoi.sh` avec `podman-docker` : à tester avec emush.
+- ✅ `deploy.cmnemoi.sh` avec `podman-docker` (après le correctif du délai d'attente).
 
 ## Migration (phase 4), état au 23/10
 
@@ -83,7 +83,7 @@ Vérifié le 23/10 en rootless, en tant que `monster-hotel` :
 | socratomancie | Ansible | aucun | — | ✅ |
 | intrusion | sa CD | `ports:` | volume Redis (84 clés) | ✅ |
 | askneron | sa CD | `ports:` ×2 | `chroma/` (854 documents), volume Grafana | ✅ |
-| emush | sa CD (`deploy-cmnemoi.yaml`) | à faire | Postgres, clés JWT | ⏳ |
+| emush | sa CD (`deploy-cmnemoi.yaml`, branche `legacy`) | `ports:` ×3 + `--wait-timeout 60` dans `deploy.cmnemoi.sh` | Postgres (`emush`, `eternaltwin.prod`) par `pg_restore` ; clés JWT régénérées | ✅ |
 
 Incompatibilités Podman rencontrées et leur parade :
 
@@ -94,7 +94,10 @@ Incompatibilités Podman rencontrées et leur parade :
 | `start_interval as feature require Docker Engine v25` | Podman se déclare en 5.7, compose croit à un vieux Docker | `start_interval: !reset null` dans `compose.podman.yaml` (cafejeux) |
 | `unknown mount option "uid=1001"` | Podman ne connaît pas `uid=`/`gid=` sur un tmpfs | `tmpfs: !override` avec l'option `U` (socratomancie) |
 | après un reboot, seuls les conteneurs `restart: always` reviennent | `podman-restart.service` ne relance que `always` | surcharge systemd qui ajoute `unless-stopped` (rôle `podman`) |
+| `Container emush-web Error` pendant `docker compose up --wait --wait-timeout 15` | Podman lance le premier healthcheck au démarrage, puis attend tout l'intervalle (30 s) | délai porté à 60 s dans `deploy.cmnemoi.sh` |
 | `Failed to set permissions on the temporary files` (Ansible) | pas de `setfacl` pour passer les fichiers à un utilisateur non privilégié | paquet `acl` dans le rôle `system` |
+
+Secrets d'emush tous renouvelés le 24/10 (sauf le webhook Discord, conservé) : ils vivent dans le vault (`vault_emush_env`, `vault_emush_eternaltwin_toml`) et Ansible ne les écrit que s'ils manquent sur le serveur.
 
 ## Après la migration
 
