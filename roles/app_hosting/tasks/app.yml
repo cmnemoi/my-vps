@@ -7,10 +7,10 @@
 
 - name: Autoriser l'admin et la CI à se connecter avec l'utilisateur de l'appli · {{ app.name }}
   vars:
-    app_hosting_deploy_keys: "{{ [lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub')] if app.deployed_by != 'ansible' else [] }}"
+    app_hosting_deploy_key: "{{ lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub') }}"
   ansible.posix.authorized_key:
     user: "{{ app.name }}"
-    key: "{{ (admin_ssh_public_keys + app_hosting_deploy_keys) | join('\n') }}"
+    key: "{{ (admin_ssh_public_keys + [app_hosting_deploy_key]) | join('\n') }}"
     exclusive: true
 
 - name: Garder les services de l'appli actifs sans session ouverte · {{ app.name }}
@@ -34,15 +34,6 @@
     enabled: true
     state: "{{ 'started' if item.endswith('.socket') else omit }}"
   loop: [podman.socket, podman-restart.service]
-
-# Les compose des applis déclarent `traefik-proxy` en `external: true` (voir D8 dans PLAN.md).
-- name: Créer le réseau attendu par le compose de l'appli · {{ app.name }}
-  become: true
-  become_user: "{{ app.name }}"
-  environment:
-    XDG_RUNTIME_DIR: /run/user/{{ app_hosting_account.uid }}
-  containers.podman.podman_network:
-    name: traefik-proxy
 
 - name: Router les domaines de l'appli vers ses ports locaux · {{ app.name }}
   ansible.builtin.template:

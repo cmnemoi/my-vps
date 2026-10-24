@@ -66,41 +66,20 @@
   changed_when: false
   check_mode: false
 
-# Les compose des applis déclarent `traefik-proxy` en `external: true` (voir D8 dans PLAN.md).
-- name: Podman est rootless et le réseau traefik-proxy attendu par le compose existe · {{ app.name }}
+# Le réseau partagé de l'ancien Traefik n'a plus lieu d'être : chaque appli garde ses réseaux pour elle.
+- name: Podman est rootless et le réseau de l'ancien Traefik a disparu · {{ app.name }}
   ansible.builtin.assert:
     that:
       - podman_state.results[0].stdout == 'true'
-      - "'traefik-proxy' in podman_state.results[1].stdout_lines"
+      - "'traefik-proxy' not in podman_state.results[1].stdout_lines"
 
 - name: Lire les clés SSH autorisées · {{ app.name }}
   ansible.builtin.slurp:
     src: /home/{{ app.name }}/.ssh/authorized_keys
   register: authorized_keys
-  when: app.deployed_by != 'ansible'
 
 - name: La CI de l'appli peut se connecter avec sa propre clé de déploiement · {{ app.name }}
   vars:
     deploy_key: "{{ lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub') }}"
   ansible.builtin.assert:
     that: deploy_key in (authorized_keys.content | b64decode)
-  when: app.deployed_by != 'ansible'
-
-# Une appli dont le dépôt publie ses ports n'a plus besoin des surcharges générées par Ansible.
-- name: Lire les surcharges compose générées par Ansible · {{ app.name }}
-  ansible.builtin.stat:
-    path: /home/{{ app.name }}/www/{{ item }}
-  register: generated_overrides
-  loop: [compose.ports.yaml, compose.podman.yaml]
-  when: app.deployed_by == 'ansible'
-
-- name: Seules les surcharges encore nécessaires existent · {{ app.name }}
-  vars:
-    expected_overrides: >-
-      {{ (['compose.ports.yaml'] if app.routes | selectattr('service', 'defined') | list else [])
-         + (['compose.podman.yaml'] if app.compose_overrides is defined else []) }}
-    existing_overrides: "{{ generated_overrides.results | selectattr('stat.exists') | map(attribute='item') | list }}"
-  ansible.builtin.assert:
-    that: existing_overrides | sort == expected_overrides | sort
-    fail_msg: "attendues : {{ expected_overrides }}, présentes : {{ existing_overrides }}"
-  when: app.deployed_by == 'ansible'

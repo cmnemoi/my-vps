@@ -1,9 +1,8 @@
 ---
-# Prépare l'hébergement de chaque appli de group_vars/all/main.yml. Les applis avec une CI se
-# déploient ensuite elles-mêmes ; Ansible déploie les autres (deployed_by: ansible).
+# Prépare l'hébergement de chaque appli de group_vars/all/main.yml ; chaque appli se déploie ensuite
+# elle-même avec sa CI, GitHub Actions ou GitLab CI.
 - name: Héberger les applis
   hosts: production
   become: true
   roles:
     - app_hosting
-    - app_deployment
