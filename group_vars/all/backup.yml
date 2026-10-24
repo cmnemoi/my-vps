@@ -9,6 +9,8 @@ backup_time: "03:30"
 backup_dumps_dir: /var/backups/my-vps
 
 backed_up_apps: "{{ apps | selectattr('backup', 'defined') | list }}"
+# Les plages d'UID déléguées permettent de recalculer les propriétaires si elles changent sur un autre serveur.
+backed_up_system_files: [/etc/subuid, /etc/subgid]
 backed_up_paths: >-
   {%- set paths = [] -%}
   {%- for app in backed_up_apps -%}
@@ -22,4 +24,4 @@ backed_up_paths: >-
       {%- set _ = paths.append('/home/' ~ app.name ~ '/' ~ directory) -%}
     {%- endfor -%}
   {%- endfor -%}
-  {{ paths }}
+  {{ paths + backed_up_system_files }}
