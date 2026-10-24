@@ -91,6 +91,15 @@ apps:
   - name: emush
     repository: https://github.com/cmnemoi/deploy-emush
     deployed_by: github-actions
+    # deploy.cmnemoi.sh, lancé par la CI, fait `git pull` et construit les images dans ce clone.
+    server_checkout:
+      branch: main
+    # Écrits seulement s'ils manquent : deploy.cmnemoi.sh les met à jour à chaque déploiement.
+    secret_files:
+      - path: www/.env
+        content: "{{ vault_emush_env }}"
+      - path: www/eternaltwin.local.toml
+        content: "{{ vault_emush_eternaltwin_toml }}"
     routes:
       - domain: emush.cmnemoi.com
         port: 8170

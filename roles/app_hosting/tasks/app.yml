@@ -50,3 +50,28 @@
     dest: /etc/caddy/sites/{{ app.name }}.caddy
     mode: "0644"
   notify: Recharger Caddy
+
+- name: Cloner le dépôt de déploiement sur le serveur · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  ansible.builtin.git:
+    repo: "{{ app.repository }}"
+    dest: /home/{{ app.name }}/www
+    version: "{{ app.server_checkout.branch }}"
+    recursive: true
+    update: false
+  when: app.server_checkout is defined
+
+- name: Déposer les secrets lus par le déploiement · {{ app.name }}
+  become: true
+  become_user: "{{ app.name }}"
+  ansible.builtin.copy:
+    content: "{{ secret_file.content }}"
+    dest: /home/{{ app.name }}/{{ secret_file.path }}
+    mode: "0600"
+    force: false
+  loop: "{{ app.secret_files | default([]) }}"
+  loop_control:
+    loop_var: secret_file
+    label: "{{ secret_file.path }}"
+  no_log: true
