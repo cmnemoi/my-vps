@@ -52,6 +52,8 @@ Range la clé privée de secours hors du PC.
 mise exec -- ansible-playbook verify.yml                                           # état attendu, ne modifie rien
 mise exec -- ansible-playbook bootstrap.yml -e ansible_user=ubuntu -e ansible_port=22  # premier passage
 mise exec -- ansible-playbook bootstrap.yml                                        # passages suivants
+mise exec -- ansible-playbook apps.yml                                             # utilisateurs, routes Caddy, applis sans CI
+mise exec -- ansible-playbook backup.yml                                           # sauvegardes restic (restauration : docs/restore.md)
 ```
 
 Avant chaque application : `mise exec -- ansible-lint` puis `--check --diff`. Un deuxième passage doit donner `changed=0`.
