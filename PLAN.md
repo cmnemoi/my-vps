@@ -148,9 +148,21 @@ C'est aussi la preuve de reproductibilité de la phase 7.
 
 Sur une VM jetable, ou le jour d'une vraie réinstallation : `bootstrap.yml` + `apps.yml` + restauration `restic`, puis `verify.yml` au vert, sans aucune commande manuelle. Noter dans `README.md` le temps de reconstruction mesuré.
 
+### Phase 8 — Rapatrier les adaptations dans les dépôts des applis
+
+Pendant la migration, Ansible a patché sur le serveur les compose des applis sans CI (D8 : ne pas toucher aux dépôts). Une fois tout stabilisé, mettre ces adaptations dans les dépôts eux-mêmes, pour que chaque compose suffise à lancer son appli :
+
+| Appli | À reporter dans le dépôt | Remarque |
+|---|---|---|
+| cafejeux | `ports: ["127.0.0.1:8130:80"]` ; retrait de `healthcheck.start_interval` | dépôt `cmnemoi-oss/CafeJeux-Archive` |
+| socratomancie | `ports: ["127.0.0.1:8140:8080"]` ; tmpfs avec l'option `U` au lieu de `uid=`/`gid=` | dépôt GitLab ; ajouter aussi le `Makefile` de déploiement |
+| monster-hotel | `ports: ["127.0.0.1:8100:80"]` | dépôt **archivé** : à désarchiver, ou laisser tel quel |
+
+Ensuite, supprimer `compose_overrides` et les `compose.ports.yaml` / `compose.podman.yaml` générés (rôle `app_deployment`), et retirer les labels Traefik et le réseau `traefik-proxy` de tous les compose (voir « Après la migration » dans `docs/inventaire-applis.md`).
+
 ## Calendrier indicatif
 
-Pas d'échéance : phases 3 → 4 → 5 à ton rythme, puis 6 et 7 quand le stock OVH revient.
+Pas d'échéance : phase 5 puis 8 à ton rythme, 6 et 7 quand le stock OVH revient.
 
 ## Risques
 
