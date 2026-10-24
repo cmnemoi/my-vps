@@ -7,7 +7,7 @@
 
 - name: Autoriser l'admin et la CI à se connecter avec l'utilisateur de l'appli · {{ app.name }}
   vars:
-    app_hosting_deploy_keys: "{{ [lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub')] if app.deployed_by == 'github-actions' else [] }}"
+    app_hosting_deploy_keys: "{{ [lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub')] if app.deployed_by != 'ansible' else [] }}"
   ansible.posix.authorized_key:
     user: "{{ app.name }}"
     key: "{{ (admin_ssh_public_keys + app_hosting_deploy_keys) | join('\n') }}"

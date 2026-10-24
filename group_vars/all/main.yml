@@ -35,24 +35,10 @@ apps:
 
   - name: socratomancie
     repository: https://gitlab.com/cmnemoi/socratomancie
-    deployed_by: ansible
-    branch: master
-    compose_file: compose.yaml
-    compose_environment:
-      DOMAIN: cmnemoi.com
-    # Podman refuse les options uid=/gid= des tmpfs ; U les donne à l'utilisateur du conteneur (1001).
-    compose_overrides: |
-      services:
-        socratomancie:
-          tmpfs: !override
-            - /var/cache/nginx:U
-            - /var/run:U
-            - /tmp:U
+    deployed_by: gitlab-ci
     routes:
       - domain: socratomancie.cmnemoi.com
         port: 8140
-        service: socratomancie
-        container_port: 8080
 
   - name: intrusion
     repository: https://github.com/cmnemoi/intrusion

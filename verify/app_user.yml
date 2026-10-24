@@ -77,14 +77,14 @@
   ansible.builtin.slurp:
     src: /home/{{ app.name }}/.ssh/authorized_keys
   register: authorized_keys
-  when: app.deployed_by == 'github-actions'
+  when: app.deployed_by != 'ansible'
 
 - name: La CI de l'appli peut se connecter avec sa propre clé de déploiement · {{ app.name }}
   vars:
     deploy_key: "{{ lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub') }}"
   ansible.builtin.assert:
     that: deploy_key in (authorized_keys.content | b64decode)
-  when: app.deployed_by == 'github-actions'
+  when: app.deployed_by != 'ansible'
 
 # Une appli dont le dépôt publie ses ports n'a plus besoin des surcharges générées par Ansible.
 - name: Lire les surcharges compose générées par Ansible · {{ app.name }}
