@@ -127,14 +127,16 @@ Les 8 applis et leurs 11 domaines répondent en HTTPS, et tout revient seul apr�
 
 Détail, incompatibilités Podman et parades : `docs/inventaire-applis.md`.
 
-### Phase 5 — Sauvegardes et maintenance — 1 journée
+### Phase 5 — Sauvegardes et maintenance — ✅ faite le 24/10
 
-1. `backup.yml` : un timer systemd par appli qui a des données (`pg_dump`, `redis-cli SAVE` + copie, archive de `chroma/`), puis `restic` vers le stockage D5 (rétention 7 jours, 4 semaines, 6 mois).
-2. **Tester une restauration** de bout en bout sur une machine jetable et écrire `docs/restore.md`.
-3. Sonde de disponibilité externe sur chaque domaine (UptimeRobot, healthchecks.io ou équivalent), avec alerte e-mail.
-4. Dans chaque dépôt d'appli : Renovate ou Dependabot sur les images de base, et une reconstruction CI planifiée chaque semaine.
+- `backup.yml` : chaque nuit à 3h30, dumps Postgres d'emush puis `restic` sur les dumps, les volumes, `chroma/` et `/etc/subuid`/`/etc/subgid` ; rétention 7 jours, 4 semaines, 6 mois.
+- Dépôt restic dans le bucket `cmnemoi-my-vps-restic` (OVH Object Storage, **Strasbourg**, chiffré AES256), loin du VPS de Gravelines. L'utilisateur Public Cloud `my-vps-restic` (892132) n'a accès qu'à ce bucket.
+- `verify.yml` exige un snapshot de moins de 26 h contenant toutes les données, un dépôt intègre (`restic check`), et **restaure le dernier snapshot à l'écart** pour vérifier dossiers et dumps.
+- `docs/restore.md` : reconstruction complète depuis zéro.
+- Sonde de disponibilité : workflow `availability.yml` du dépôt privé `cmnemoi/my-vps`, toutes les 15 minutes, e-mail de GitHub en cas d'échec. GitHub suspend les workflows planifiés d'un dépôt sans activité depuis 60 jours : le réactiver si besoin.
+- Mises à jour : `unattended-upgrades` sur l'OS (phase 3). Renovate ou Dependabot sur les images des applis : reporté en phase 8.
 
-**Fini quand** une restauration a été faite depuis `restic` sur une machine vierge et que la procédure est documentée.
+Pistes : verrouiller les objets du bucket (Object Lock), pour qu'un serveur compromis ne puisse pas effacer ses propres sauvegardes ; alerter si la sauvegarde nocturne échoue (aujourd'hui, seul `verify.yml` le détecte).
 
 ### Phase 6 — Passage sur une offre plus petite (quand le stock OVH revient)
 
@@ -157,6 +159,8 @@ Pendant la migration, Ansible a patché sur le serveur les compose des applis sa
 | cafejeux | `ports: ["127.0.0.1:8130:80"]` ; retrait de `healthcheck.start_interval` | dépôt `cmnemoi-oss/CafeJeux-Archive` |
 | socratomancie | `ports: ["127.0.0.1:8140:8080"]` ; tmpfs avec l'option `U` au lieu de `uid=`/`gid=` | dépôt GitLab ; ajouter aussi le `Makefile` de déploiement |
 | monster-hotel | `ports: ["127.0.0.1:8100:80"]` | dépôt **archivé** : à désarchiver, ou laisser tel quel |
+
+Ajouter aussi Renovate ou Dependabot dans chaque dépôt, avec une reconstruction CI planifiée chaque semaine, pour que les correctifs des images de base (comme PHP2Shell) arrivent sans attendre.
 
 Ensuite, supprimer `compose_overrides` et les `compose.ports.yaml` / `compose.podman.yaml` générés (rôle `app_deployment`), et retirer les labels Traefik et le réseau `traefik-proxy` de tous les compose (voir « Après la migration » dans `docs/inventaire-applis.md`).
 
