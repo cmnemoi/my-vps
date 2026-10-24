@@ -1,0 +1,21 @@
+name: Disponibilité
+
+# GitHub envoie un e-mail à chaque exécution planifiée en échec.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Chaque domaine répond en HTTPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Interroger les domaines déclarés dans main.yml
+        run: ./scripts/check-availability.sh $(yq '.apps[].routes[].domain' group_vars/all/main.yml)
