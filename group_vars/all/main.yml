@@ -1,5 +1,6 @@
 ---
 # Source unique des applications hébergées : produit les utilisateurs, les routes Caddy et les sauvegardes.
+# backup.volumes : noms des volumes Podman (préfixés par le projet compose) ; backup.directories : relatifs au home.
 # Détail et justification de chaque valeur : docs/inventaire-applis.md
 
 apps:
@@ -73,8 +74,8 @@ apps:
     routes:
       - domain: intrusion.cmnemoi.com
         port: 8150
-    persistent_data:
-      - volume: redis-data
+    backup:
+      volumes: [intrusion_redis-data]
 
   - name: askneron
     repository: https://github.com/cmnemoi/emush-rag
@@ -84,9 +85,9 @@ apps:
         port: 8160
       - domain: grafana.askneron.cmnemoi.com
         port: 8161
-    persistent_data:
-      - directory: www/chroma
-      - volume: grafana-data
+    backup:
+      directories: [www/chroma]
+      volumes: [emush-rag_grafana-data]
 
   - name: emush
     repository: https://github.com/cmnemoi/deploy-emush
@@ -107,10 +108,12 @@ apps:
         port: 8171
       - domain: eternaltwin.cmnemoi.com
         port: 8172
-    persistent_data:
-      - postgres_database: emush
-      - postgres_database: eternaltwin.prod
-      - volume: jwt-keys
+    backup:
+      postgres:
+        container: emush-database
+        user: emush
+        databases: [emush, eternaltwin.prod]
+      volumes: [emush_jwt-keys]
 
 # Chaque appli tourne sous un utilisateur Unix du même nom, en Podman rootless.
 app_users: "{{ apps | map(attribute='name') | list }}"

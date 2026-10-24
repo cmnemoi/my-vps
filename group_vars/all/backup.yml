@@ -1,0 +1,25 @@
+---
+# Dépôt local en attendant le bucket OVH Object Storage (D5) ; passera en s3:… avec ses identifiants.
+restic_repository: /var/backups/restic
+restic_password: "{{ vault_restic_password }}"
+restic_retention: --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+
+backup_time: "03:30"
+# Les dumps Postgres y sont écrits juste avant chaque sauvegarde.
+backup_dumps_dir: /var/backups/my-vps
+
+backed_up_apps: "{{ apps | selectattr('backup', 'defined') | list }}"
+backed_up_paths: >-
+  {%- set paths = [] -%}
+  {%- for app in backed_up_apps -%}
+    {%- for database in app.backup.postgres.databases | default([]) -%}
+      {%- set _ = paths.append(backup_dumps_dir ~ '/' ~ app.name ~ '/' ~ database ~ '.dump') -%}
+    {%- endfor -%}
+    {%- for volume in app.backup.volumes | default([]) -%}
+      {%- set _ = paths.append('/home/' ~ app.name ~ '/.local/share/containers/storage/volumes/' ~ volume ~ '/_data') -%}
+    {%- endfor -%}
+    {%- for directory in app.backup.directories | default([]) -%}
+      {%- set _ = paths.append('/home/' ~ app.name ~ '/' ~ directory) -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {{ paths }}
