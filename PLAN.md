@@ -158,7 +158,6 @@ Sur une VM jetable, ou le jour d'une vraie réinstallation : `bootstrap.yml` + `
 
 Détail : `docs/inventaire-applis.md`. Reste à faire, hors de cette phase :
 
-- programmer dans GitLab une reconstruction hebdomadaire de socratomancie ;
 - emush : supprimer `emush-jaeger` et le DNS `jaeger.emush.cmnemoi.com`, désactiver l'export OpenTelemetry, comprendre ou retirer `cap_add: SYS_PTRACE`, construire les images en CI ;
 - sightcall et askneron : retirer `extra_hosts` s'il ne sert pas ;
 - relire les PR ouvertes par Dependabot (dont deux en échec : sightcall #15, emush-rag #16).
