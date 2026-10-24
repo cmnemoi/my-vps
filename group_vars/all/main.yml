@@ -28,9 +28,7 @@ apps:
 
   - name: cafejeux
     repository: https://github.com/cmnemoi-oss/CafeJeux-Archive
-    deployed_by: ansible
-    branch: main
-    compose_file: compose.prod.yaml
+    deployed_by: github-actions
     routes:
       - domain: cafejeux.cmnemoi.com
         port: 8130
