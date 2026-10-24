@@ -259,3 +259,65 @@
       ansible.builtin.command: my-vps-restic check
       changed_when: false
       check_mode: false
+
+    - name: Restaurer le dernier snapshot à l'écart et l'examiner
+      block:
+        - name: Créer un dossier de restauration temporaire
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: .restore-test
+          register: restore_target
+
+        - name: Restaurer le dernier snapshot
+          ansible.builtin.command: my-vps-restic restore latest --target {{ restore_target.path }}
+          changed_when: false
+
+        - name: Lire les chemins restaurés
+          ansible.builtin.find:
+            paths: "{{ restore_target.path }}{{ backed_up_path }}"
+            recurse: true
+            file_type: any
+          register: restored_paths
+          loop: "{{ backed_up_paths | reject('search', '\\.dump$') }}"
+          loop_control:
+            loop_var: backed_up_path
+
+        - name: Chaque dossier sauvegardé est restauré avec son contenu
+          ansible.builtin.assert:
+            that: restored_path.matched > 0
+            fail_msg: "{{ restored_path.backed_up_path }} restauré vide"
+          loop: "{{ restored_paths.results }}"
+          loop_control:
+            loop_var: restored_path
+            label: "{{ restored_path.backed_up_path }}"
+
+        - name: Lire la table des matières des dumps restaurés
+          vars:
+            postgres: "{{ (backed_up_apps | selectattr('backup.postgres', 'defined') | first).backup.postgres }}"
+            postgres_app: "{{ (backed_up_apps | selectattr('backup.postgres', 'defined') | first).name }}"
+          ansible.builtin.shell: >-
+            runuser -u {{ postgres_app }} -- env XDG_RUNTIME_DIR=/run/user/$(id -u {{ postgres_app }})
+            podman exec -i {{ postgres.container }} pg_restore --list
+            < {{ restore_target.path }}{{ dump_path }}
+          args:
+            chdir: /
+          register: dump_tables_of_contents
+          changed_when: false
+          loop: "{{ backed_up_paths | select('search', '\\.dump$') }}"
+          loop_control:
+            loop_var: dump_path
+
+        - name: Chaque dump restauré est lisible et contient des tables
+          ansible.builtin.assert:
+            that: dump_table_of_contents.stdout_lines | select('search', ' TABLE ') | list | length > 0
+            fail_msg: "{{ dump_table_of_contents.dump_path }} : pas de table"
+          loop: "{{ dump_tables_of_contents.results }}"
+          loop_control:
+            loop_var: dump_table_of_contents
+            label: "{{ dump_table_of_contents.dump_path }}"
+      always:
+        - name: Supprimer la restauration temporaire
+          ansible.builtin.file:
+            path: "{{ restore_target.path }}"
+            state: absent
+          when: restore_target.path is defined
