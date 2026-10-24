@@ -154,13 +154,13 @@ Sur une VM jetable, ou le jour d'une vraie réinstallation : `bootstrap.yml` + `
 
 - Plus aucun patch côté serveur : les composes des dépôts publient leurs ports et ne mentionnent plus Traefik. Le rôle `app_deployment` et le réseau `traefik-proxy` ont disparu.
 - cafejeux et socratomancie ont désormais leur image sur GHCR et leur CD (GitHub Actions et GitLab CI). monster-hotel a été désarchivé, modifié, puis réarchivé.
+- Un seul déploiement à la fois par appli (`concurrency` dans GitHub Actions, `resource_group` dans GitLab) : le 24/10, deux PR mergées à 5 s d'intervalle ont lancé deux déploiements d'emush-rag qui se sont gênés.
 - Dependabot chaque semaine dans les dépôts GitHub actifs ; reconstruction hebdomadaire avec images de base retéléchargées (`pull: true`, `build --pull`), pour que les correctifs comme celui de PHP2Shell arrivent sans attendre.
 
 Détail : `docs/inventaire-applis.md`. Reste à faire, hors de cette phase :
 
 - emush : supprimer `emush-jaeger` et le DNS `jaeger.emush.cmnemoi.com`, désactiver l'export OpenTelemetry, comprendre ou retirer `cap_add: SYS_PTRACE`, construire les images en CI ;
 - sightcall et askneron : retirer `extra_hosts` s'il ne sert pas ;
-- relire les PR ouvertes par Dependabot (dont deux en échec : sightcall #15, emush-rag #16).
 
 ## Calendrier indicatif
 
