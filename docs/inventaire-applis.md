@@ -13,7 +13,7 @@ Relevé le 23/10/2026 dans les dépôts et dans l'archive du 23/10. Source uniqu
 | askneron | GitHub `cmnemoi/emush-rag` | GitHub Actions | GHCR (api, grafana) + chroma + jaeger | `api.askneron.cmnemoi.com`, `grafana.askneron.cmnemoi.com` | `./chroma`, volume `grafana-data` | dans GitHub, injectés au déploiement |
 | cafejeux | GitHub `cmnemoi-oss/CafeJeux-Archive` | **manuel** : `git pull` + `compose up` | `php:8.4-apache`, code monté en lecture seule | `cafejeux.cmnemoi.com` | — | — |
 | socratomancie | GitLab `cmnemoi/socratomancie` (fork d'`eternaltwin/socratomancie`) | **manuel** : `make deploy` = `git pull` + build sur le serveur | construite sur place | `socratomancie.cmnemoi.com` | — | — |
-| emush | GitHub `cmnemoi/deploy-emush` + sous-module GitLab `cmnemoi/mush` | GitHub Actions déclenché à la main → `deploy.cmnemoi.sh` : `git pull` + build sur le serveur | 5 images construites sur place | `emush.cmnemoi.com`, `api.emush.cmnemoi.com`, `eternaltwin.emush.cmnemoi.com` | Postgres (`emush`, `eternaltwin.prod`), volume `jwt-keys` | `.env` + `eternaltwin.local.toml` **sur le serveur** |
+| emush | GitHub `cmnemoi/deploy-emush` + sous-module GitLab `cmnemoi/mush` | GitHub Actions déclenché à la main → `deploy.cmnemoi.sh` : `git pull` + build sur le serveur | 5 images construites sur place | `emush.cmnemoi.com`, `api.emush.cmnemoi.com`, `eternaltwin.cmnemoi.com` | Postgres (`emush`, `eternaltwin.prod`), volume `jwt-keys` | `.env` + `eternaltwin.local.toml` **sur le serveur** |
 
 Toutes les CI GitHub suivent le même schéma : `scp compose.prod.y*ml ~/www`, puis en SSH `docker compose pull && docker compose up -d --remove-orphans && docker image prune -f`. Variables de connexion :
 
@@ -39,7 +39,7 @@ Chaque appli publie ses ports uniquement sur `127.0.0.1`, par tranche de 10 ; Ca
 | 8161 | `grafana.askneron.cmnemoi.com` | `grafana` → 3000 |
 | 8170 | `emush.cmnemoi.com` | `emush-app` → 5173 |
 | 8171 | `api.emush.cmnemoi.com` | `emush-web` → 80 |
-| 8172 | `eternaltwin.emush.cmnemoi.com` | `emush-eternaltwin` → 50320 |
+| 8172 | `eternaltwin.cmnemoi.com` | `emush-eternaltwin` → 50320 |
 
 ## Modifications pendant la migration (phase 4) : le strict minimum
 

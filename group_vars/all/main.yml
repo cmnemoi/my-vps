@@ -105,7 +105,7 @@ apps:
         port: 8170
       - domain: api.emush.cmnemoi.com
         port: 8171
-      - domain: eternaltwin.emush.cmnemoi.com
+      - domain: eternaltwin.cmnemoi.com
         port: 8172
     persistent_data:
       - postgres_database: emush
