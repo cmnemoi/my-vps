@@ -1,0 +1,7 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# restic avec l'accès au dépôt du serveur.
+set -a
+. /etc/my-vps/restic.env
+set +a
+exec restic "$@"

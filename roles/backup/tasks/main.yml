@@ -1,0 +1,66 @@
+---
+- name: Installer restic
+  ansible.builtin.apt:
+    name: restic
+    state: present
+
+- name: Créer les dossiers de configuration et de dumps
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - /etc/my-vps
+    - "{{ backup_dumps_dir }}"
+
+- name: Déposer l'accès au dépôt restic
+  ansible.builtin.template:
+    src: restic.env.j2
+    dest: /etc/my-vps/restic.env
+    mode: "0600"
+  no_log: true
+
+- name: Installer les commandes de sauvegarde
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /usr/local/sbin/{{ item }}
+    mode: "0750"
+  loop: [my-vps-restic, my-vps-backup]
+
+- name: Lire l'état du dépôt restic
+  ansible.builtin.command: my-vps-restic cat config
+  register: backup_restic_repository_config
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Initialiser le dépôt restic
+  ansible.builtin.command: my-vps-restic init
+  when: backup_restic_repository_config.rc != 0
+  changed_when: true
+
+- name: Installer le service et le timer de sauvegarde
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    mode: "0644"
+  loop: [my-vps-backup.service, my-vps-backup.timer]
+
+- name: Programmer la sauvegarde chaque nuit
+  ansible.builtin.systemd_service:
+    name: my-vps-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Lire le dernier snapshot
+  ansible.builtin.command: my-vps-restic snapshots --latest 1 --json
+  register: backup_latest_snapshots
+  changed_when: false
+  check_mode: false
+
+- name: Faire une première sauvegarde sans attendre la nuit
+  ansible.builtin.systemd_service:
+    name: my-vps-backup.service
+    state: started
+  when: backup_latest_snapshots.stdout | from_json | length == 0

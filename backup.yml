@@ -1,0 +1,6 @@
+---
+- name: Sauvegarder les données des applis
+  hosts: production
+  become: true
+  roles:
+    - backup

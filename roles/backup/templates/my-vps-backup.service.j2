@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Sauvegarde des données des applis avec restic
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/my-vps-backup

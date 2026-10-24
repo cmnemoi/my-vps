@@ -1,0 +1,21 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Sauvegarde nocturne : dumps Postgres, puis restic sur les dumps et les données des applis.
+set -euo pipefail
+umask 077
+
+{% for app in backed_up_apps if app.backup.postgres is defined %}
+install -d -m 0700 {{ backup_dumps_dir }}/{{ app.name }}
+{% for database in app.backup.postgres.databases %}
+runuser -u {{ app.name }} -- env XDG_RUNTIME_DIR=/run/user/$(id -u {{ app.name }}) \
+	podman exec {{ app.backup.postgres.container }} pg_dump -U {{ app.backup.postgres.user }} --format=custom '{{ database }}' \
+	> {{ backup_dumps_dir }}/{{ app.name }}/{{ database }}.dump
+{% endfor %}
+{% endfor %}
+
+my-vps-restic backup --tag nightly \
+{% for path in backed_up_paths %}
+	{{ path }}{{ ' \\' if not loop.last }}
+{% endfor %}
+
+my-vps-restic forget --tag nightly {{ restic_retention }} --prune
