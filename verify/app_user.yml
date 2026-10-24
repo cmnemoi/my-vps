@@ -85,3 +85,22 @@
   ansible.builtin.assert:
     that: deploy_key in (authorized_keys.content | b64decode)
   when: app.deployed_by == 'github-actions'
+
+# Une appli dont le dépôt publie ses ports n'a plus besoin des surcharges générées par Ansible.
+- name: Lire les surcharges compose générées par Ansible · {{ app.name }}
+  ansible.builtin.stat:
+    path: /home/{{ app.name }}/www/{{ item }}
+  register: generated_overrides
+  loop: [compose.ports.yaml, compose.podman.yaml]
+  when: app.deployed_by == 'ansible'
+
+- name: Seules les surcharges encore nécessaires existent · {{ app.name }}
+  vars:
+    expected_overrides: >-
+      {{ (['compose.ports.yaml'] if app.routes | selectattr('service', 'defined') | list else [])
+         + (['compose.podman.yaml'] if app.compose_overrides is defined else []) }}
+    existing_overrides: "{{ generated_overrides.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+  ansible.builtin.assert:
+    that: existing_overrides | sort == expected_overrides | sort
+    fail_msg: "attendues : {{ expected_overrides }}, présentes : {{ existing_overrides }}"
+  when: app.deployed_by == 'ansible'
