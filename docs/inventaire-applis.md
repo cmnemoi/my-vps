@@ -99,11 +99,27 @@ Incompatibilités Podman rencontrées et leur parade :
 
 Secrets d'emush tous renouvelés le 24/10 (sauf le webhook Discord, conservé) : ils vivent dans le vault (`vault_emush_env`, `vault_emush_eternaltwin_toml`) et Ansible ne les écrit que s'ils manquent sur le serveur.
 
+## Déploiement, état au 24/10 (phase 8)
+
+Chaque appli se déploie avec sa propre CI ; Ansible ne fait que préparer l'hébergement (utilisateur, clé de déploiement, route Caddy).
+
+| Appli | CI | Image | Reconstruction hebdomadaire | Dependabot |
+|---|---|---|---|---|
+| monster-hotel | GitHub Actions (dépôt **archivé** : désarchiver, modifier, laisser la CD déployer, réarchiver) | GHCR | non (archivé) | non |
+| teacher-story, sightcall, intrusion, askneron | GitHub Actions | GHCR, `pull: true` | lundi 5h UTC | oui |
+| cafejeux | GitHub Actions (`cmnemoi-oss`) | GHCR `cmnemoi-oss/cafejeux-archive` (`php:8.4-apache` + code) | lundi 5h UTC | oui |
+| socratomancie | GitLab CI (`.gitlab-ci.yml`) | GHCR `cmnemoi/socratomancie` | à programmer dans GitLab (planification de pipeline) | non (GitLab) |
+| emush | GitHub Actions (`deploy-cmnemoi.yaml`, build sur le serveur avec `--pull`) | construite sur le serveur | lundi 5h UTC (`legacy`) | oui |
+
+Les paquets GHCR doivent être **publics** : le serveur les télécharge sans authentification, et un nouveau paquet est privé par défaut.
+
+Les sections ci-dessous décrivent la migration du 23 et 24/10 ; les adaptations à Podman qui y sont listées vivent désormais dans les dépôts des applis.
+
 ## Après la migration
 
 | Appli | Changement prévu |
 |---|---|
-| toutes | supprimer les labels Traefik et le réseau `traefik-proxy` devenus inutiles |
+| toutes | ✅ labels Traefik et réseau `traefik-proxy` supprimés (24/10) |
 | askneron | garder son Jaeger : c'est la seule source de données de Grafana (`grafana/provisioning/datasources/jaegar.yml`) |
 | emush | supprimer `emush-jaeger` (et le DNS `jaeger.emush.cmnemoi.com`), puis désactiver l'export OpenTelemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`) en vérifiant que l'API démarre sans. Comprendre `cap_add: SYS_PTRACE` ou le supprimer. Construire les images en CI |
 | sightcall, askneron | supprimer `extra_hosts` s'il ne sert à rien |

@@ -13,7 +13,7 @@ mise exec -- ansible-playbook apps.yml
 mise exec -- ansible-playbook backup.yml
 ```
 
-`apps.yml` crée les utilisateurs et déploie déjà les applis sans données (monster-hotel, cafejeux, socratomancie). `backup.yml` reconnaît le dépôt restic existant et ne le réinitialise pas.
+`apps.yml` crée les utilisateurs, leurs clés de déploiement et les routes Caddy ; aucune appli n'est encore lancée. `backup.yml` reconnaît le dépôt restic existant et ne le réinitialise pas.
 
 ## 2. Restaurer les données, avant de déployer les applis qui en ont
 
@@ -80,7 +80,7 @@ podman volume create --label com.docker.compose.project=intrusion --label com.do
 
 ## 3. Déployer les autres applis et vérifier
 
-Relancer la CD de chaque appli (teacher-story, sightcall, intrusion, emush-rag) depuis GitHub, puis :
+Relancer la CD de chaque appli : depuis GitHub pour monster-hotel (dépôt archivé : le désarchiver le temps du lancement), teacher-story, sightcall, cafejeux, intrusion et emush-rag ; depuis GitLab pour socratomancie. Puis :
 
 ```sh
 mise exec -- ansible-playbook verify.yml

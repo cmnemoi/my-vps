@@ -122,7 +122,7 @@ Reste à vérifier sur un utilisateur rootless, au début de la phase 4 : `host-
 Les 8 applis et leurs 11 domaines répondent en HTTPS, et tout revient seul après un reboot (`verify.yml` au vert, avant et après). `apps.yml` est idempotent.
 
 - `app_hosting` : un utilisateur Podman rootless par appli (linger, socket, `podman-restart`, réseau `traefik-proxy` vide), une route Caddy par domaine, une clé de déploiement par CI.
-- `app_deployment` : Ansible déploie les applis sans CI (cafejeux, socratomancie, monster-hotel dont le dépôt est archivé), avec `compose.ports.yaml` et `compose.podman.yaml` à côté du compose du dépôt.
+- `app_deployment` (supprimé en phase 8) : Ansible déployait les applis sans CI, avec des surcharges compose à côté du compose du dépôt.
 - emush : clone et secrets (tous renouvelés, dans le vault) posés par Ansible ; bases restaurées par `pg_restore` ; déploiement par `deploy-cmnemoi.yaml` en `legacy`.
 
 Détail, incompatibilités Podman et parades : `docs/inventaire-applis.md`.
@@ -150,19 +150,18 @@ C'est aussi la preuve de reproductibilité de la phase 7.
 
 Sur une VM jetable, ou le jour d'une vraie réinstallation : `bootstrap.yml` + `apps.yml` + restauration `restic`, puis `verify.yml` au vert, sans aucune commande manuelle. Noter dans `README.md` le temps de reconstruction mesuré.
 
-### Phase 8 — Rapatrier les adaptations dans les dépôts des applis
+### Phase 8 — Chaque appli se déploie avec sa propre CI — ✅ faite le 24/10
 
-Pendant la migration, Ansible a patché sur le serveur les compose des applis sans CI (D8 : ne pas toucher aux dépôts). Une fois tout stabilisé, mettre ces adaptations dans les dépôts eux-mêmes, pour que chaque compose suffise à lancer son appli :
+- Plus aucun patch côté serveur : les composes des dépôts publient leurs ports et ne mentionnent plus Traefik. Le rôle `app_deployment` et le réseau `traefik-proxy` ont disparu.
+- cafejeux et socratomancie ont désormais leur image sur GHCR et leur CD (GitHub Actions et GitLab CI). monster-hotel a été désarchivé, modifié, puis réarchivé.
+- Dependabot chaque semaine dans les dépôts GitHub actifs ; reconstruction hebdomadaire avec images de base retéléchargées (`pull: true`, `build --pull`), pour que les correctifs comme celui de PHP2Shell arrivent sans attendre.
 
-| Appli | À reporter dans le dépôt | Remarque |
-|---|---|---|
-| cafejeux | `ports: ["127.0.0.1:8130:80"]` ; retrait de `healthcheck.start_interval` | dépôt `cmnemoi-oss/CafeJeux-Archive` |
-| socratomancie | `ports: ["127.0.0.1:8140:8080"]` ; tmpfs avec l'option `U` au lieu de `uid=`/`gid=` | dépôt GitLab ; ajouter aussi le `Makefile` de déploiement |
-| monster-hotel | `ports: ["127.0.0.1:8100:80"]` | dépôt **archivé** : à désarchiver, ou laisser tel quel |
+Détail : `docs/inventaire-applis.md`. Reste à faire, hors de cette phase :
 
-Ajouter aussi Renovate ou Dependabot dans chaque dépôt, avec une reconstruction CI planifiée chaque semaine, pour que les correctifs des images de base (comme PHP2Shell) arrivent sans attendre.
-
-Ensuite, supprimer `compose_overrides` et les `compose.ports.yaml` / `compose.podman.yaml` générés (rôle `app_deployment`), et retirer les labels Traefik et le réseau `traefik-proxy` de tous les compose (voir « Après la migration » dans `docs/inventaire-applis.md`).
+- programmer dans GitLab une reconstruction hebdomadaire de socratomancie ;
+- emush : supprimer `emush-jaeger` et le DNS `jaeger.emush.cmnemoi.com`, désactiver l'export OpenTelemetry, comprendre ou retirer `cap_add: SYS_PTRACE`, construire les images en CI ;
+- sightcall et askneron : retirer `extra_hosts` s'il ne sert pas ;
+- relire les PR ouvertes par Dependabot (dont deux en échec : sightcall #15, emush-rag #16).
 
 ## Calendrier indicatif
 
