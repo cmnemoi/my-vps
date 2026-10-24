@@ -4,17 +4,13 @@
 # Détail et justification de chaque valeur : docs/inventaire-applis.md
 
 apps:
-  # Dépôt archivé : plus de CI, Ansible déploie.
+  # Dépôt archivé : le désarchiver le temps d'une modification, laisser sa CD déployer, puis le réarchiver.
   - name: monster-hotel
     repository: https://github.com/cmnemoi/monster-hotel
-    deployed_by: ansible
-    branch: main
-    compose_file: compose.prod.yaml
+    deployed_by: github-actions
     routes:
       - domain: monster-hotel.cmnemoi.com
         port: 8100
-        service: website
-        container_port: 80
 
   - name: teacher-story
     repository: https://github.com/cmnemoi/teacher-story-godot
