@@ -195,10 +195,26 @@
           - routes_for_domain | length == 1
           - ('"127.0.0.1:' ~ route.port ~ '"') in routes_for_domain[0]
         fail_msg: "{{ route.domain }} → {{ routes_for_domain | map('truncate', 300) }}"
-      loop: "{{ apps | map(attribute='routes') | flatten }}"
+      loop: "{{ apps | map(attribute='routes') | flatten | selectattr('port', 'defined') }}"
       loop_control:
         loop_var: route
         label: "{{ route.domain }} → 127.0.0.1:{{ route.port }}"
+
+    - name: Caddy redirige chaque domaine secondaire vers son domaine principal
+      vars:
+        configured_routes: >-
+          {{ caddy_servers.json.values() | map(attribute='routes') | flatten
+             | selectattr('match', 'defined') | map('to_json') | list }}
+        routes_for_domain: "{{ configured_routes | select('search', ('\"' ~ route.domain ~ '\"') | regex_escape) | list }}"
+      ansible.builtin.assert:
+        that:
+          - routes_for_domain | length == 1
+          - ('"https://' ~ route.redirect_to ~ '{http.request.uri}"') in routes_for_domain[0]
+        fail_msg: "{{ route.domain }} → {{ routes_for_domain | map('truncate', 300) }}"
+      loop: "{{ apps | map(attribute='routes') | flatten | selectattr('redirect_to', 'defined') }}"
+      loop_control:
+        loop_var: route
+        label: "{{ route.domain }} → {{ route.redirect_to }}"
 
 - name: Vérifier que chaque appli répond
   hosts: production
