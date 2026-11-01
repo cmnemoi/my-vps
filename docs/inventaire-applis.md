@@ -111,7 +111,7 @@ Chaque appli se déploie avec sa propre CI ; Ansible ne fait que préparer l'hé
 | cafejeux | GitHub Actions (`cmnemoi-oss`) | GHCR `cmnemoi-oss/cafejeux-archive` (`php:8.4-apache` + code) | lundi 5h UTC | oui |
 | socratomancie | GitLab CI (`.gitlab-ci.yml`) | GHCR `cmnemoi/socratomancie` | lundi 5h UTC (planification de pipeline GitLab) | non (GitLab) |
 | emush | GitHub Actions (`deploy-cmnemoi.yaml`, build sur le serveur avec `--pull`) | construite sur le serveur | lundi 5h UTC (`legacy`) | oui |
-| site (ajouté le 01/11) | GitHub Actions (`cmnemoi/cmnemoi.github.io`, qui ne publie plus sur GitHub Pages) | GHCR `cmnemoi/cmnemoi.github.io` (build Astro servi par nginx) | lundi 5h UTC | oui |
+| site (ajouté le 01/11) | GitHub Actions (`cmnemoi/site`, ex-`cmnemoi.github.io`, GitHub Pages désactivé) | GHCR `cmnemoi/site` (build Astro servi par nginx) | lundi 5h UTC | oui |
 
 Les paquets GHCR doivent être **publics** : le serveur les télécharge sans authentification, et un nouveau paquet est privé par défaut.
 
