@@ -1,8 +1,6 @@
 ---
 # Source unique des applications hébergées : produit les utilisateurs, les routes Caddy et les sauvegardes.
 # routes.port : port local que le VPS publie (127.0.0.1) pour routes.service, vers routes.container_port.
-# root_master_containers : conteneurs dont seul le processus maître (nginx, apache) tourne en root, ses workers non ;
-# tout autre processus root dans un conteneur fait échouer verify.yml.
 # routes.redirect_to : redirige le domaine vers un autre plutôt que de le servir (www → domaine nu).
 # backup.volumes : noms des volumes Podman (préfixés par le projet compose) ; backup.directories : relatifs au home.
 # Détail et justification de chaque valeur : docs/inventaire-applis.md
@@ -12,7 +10,6 @@ apps:
   - name: monster-hotel
     repository: https://github.com/cmnemoi/monster-hotel
     deployed_by: github-actions
-    root_master_containers: [monster-hotel-website]
     routes:
       - domain: monster-hotel.cmnemoi.com
         port: 8100
@@ -40,7 +37,6 @@ apps:
   - name: cafejeux
     repository: https://github.com/cmnemoi-oss/CafeJeux-Archive
     deployed_by: github-actions
-    root_master_containers: [cafejeux]
     routes:
       - domain: cafejeux.cmnemoi.com
         port: 8130
@@ -86,7 +82,6 @@ apps:
   - name: emush
     repository: https://github.com/cmnemoi/deploy-emush
     deployed_by: github-actions
-    root_master_containers: [emush-web]
     # deploy.cmnemoi.sh, lancé par la CI, fait `git pull` et construit les images dans ce clone.
     server_checkout:
       branch: main
@@ -119,7 +114,6 @@ apps:
   - name: site
     repository: https://github.com/cmnemoi/site
     deployed_by: github-actions
-    root_master_containers: [site]
     routes:
       - domain: cmnemoi.com
         port: 8180

@@ -118,14 +118,10 @@
   check_mode: false
 
 # Rootless, le root d'un conteneur n'est que l'utilisateur de l'appli sur l'hôte, mais il peut encore réécrire
-# l'image et les volumes : seuls les maîtres nginx ou apache déclarés dans main.yml y ont droit, et un seul par conteneur.
+# l'image et les volumes.
 - name: Aucun processus de l'appli ne tourne en root dans son conteneur · {{ app.name }}
   vars:
     root_processes: "{{ container_processes.stdout_lines | select('search', '^\\S+\\s+root\\s') | map('split') | list }}"
-    root_containers: "{{ root_processes | map('first') | list }}"
-    tolerated_root_masters: "{{ app.root_master_containers | default([]) }}"
   ansible.builtin.assert:
-    that: >-
-      root_containers | difference(tolerated_root_masters) | length == 0
-      and root_containers | length == root_containers | unique | length
+    that: root_processes | length == 0
     fail_msg: "Processus root (conteneur, utilisateur, PID, commande) : {{ root_processes }}"
