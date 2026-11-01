@@ -1,5 +1,6 @@
 ---
 # Source unique des applications hébergées : produit les utilisateurs, les routes Caddy et les sauvegardes.
+# routes.port : port local que le VPS publie (127.0.0.1) pour routes.service, vers routes.container_port.
 # routes.redirect_to : redirige le domaine vers un autre plutôt que de le servir (www → domaine nu).
 # backup.volumes : noms des volumes Podman (préfixés par le projet compose) ; backup.directories : relatifs au home.
 # Détail et justification de chaque valeur : docs/inventaire-applis.md
@@ -12,6 +13,8 @@ apps:
     routes:
       - domain: monster-hotel.cmnemoi.com
         port: 8100
+        service: website
+        container_port: 80
 
   - name: teacher-story
     repository: https://github.com/cmnemoi/teacher-story-godot
@@ -19,6 +22,8 @@ apps:
     routes:
       - domain: teacher-story.cmnemoi.com
         port: 8110
+        service: teacher-story
+        container_port: 8080
 
   - name: sightcall
     repository: https://github.com/cmnemoi/sightcall-qa-api
@@ -26,6 +31,8 @@ apps:
     routes:
       - domain: api.sightcall.cmnemoi.com
         port: 8120
+        service: app
+        container_port: 3000
 
   - name: cafejeux
     repository: https://github.com/cmnemoi-oss/CafeJeux-Archive
@@ -33,6 +40,8 @@ apps:
     routes:
       - domain: cafejeux.cmnemoi.com
         port: 8130
+        service: cafejeux
+        container_port: 80
 
   - name: socratomancie
     repository: https://gitlab.com/cmnemoi/socratomancie
@@ -40,6 +49,8 @@ apps:
     routes:
       - domain: socratomancie.cmnemoi.com
         port: 8140
+        service: socratomancie
+        container_port: 8080
 
   - name: intrusion
     repository: https://github.com/cmnemoi/intrusion
@@ -47,6 +58,8 @@ apps:
     routes:
       - domain: intrusion.cmnemoi.com
         port: 8150
+        service: website
+        container_port: 8001
     backup:
       volumes: [intrusion_redis-data]
 
@@ -56,8 +69,12 @@ apps:
     routes:
       - domain: api.askneron.cmnemoi.com
         port: 8160
+        service: app
+        container_port: 8080
       - domain: grafana.askneron.cmnemoi.com
         port: 8161
+        service: grafana
+        container_port: 3000
     backup:
       directories: [www/chroma]
       volumes: [emush-rag_grafana-data]
@@ -77,10 +94,16 @@ apps:
     routes:
       - domain: emush.cmnemoi.com
         port: 8170
+        service: emush-app
+        container_port: 5173
       - domain: api.emush.cmnemoi.com
         port: 8171
+        service: emush-web
+        container_port: 80
       - domain: eternaltwin.cmnemoi.com
         port: 8172
+        service: emush-eternaltwin
+        container_port: 50320
     backup:
       postgres:
         container: emush-database
@@ -94,6 +117,8 @@ apps:
     routes:
       - domain: cmnemoi.com
         port: 8180
+        service: site
+        container_port: 80
       - domain: www.cmnemoi.com
         redirect_to: cmnemoi.com
 

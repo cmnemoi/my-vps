@@ -83,3 +83,20 @@
     deploy_key: "{{ lookup('ansible.builtin.file', 'files/ssh/deploy/' ~ app.name ~ '.pub') }}"
   ansible.builtin.assert:
     that: deploy_key in (authorized_keys.content | b64decode)
+
+- name: Lire les ports que le VPS publie pour l'appli · {{ app.name }}
+  ansible.builtin.slurp:
+    src: /home/{{ app.name }}/compose.vps.yaml
+  register: compose_vps
+
+# Le compose du dépôt ne publie aucun port : le plan d'adressage appartient au VPS.
+- name: Chaque route de l'appli est publiée sur son port local · {{ app.name }}
+  vars:
+    published_services: "{{ (compose_vps.content | b64decode | from_yaml).services }}"
+  ansible.builtin.assert:
+    that: ('127.0.0.1:' ~ route.port ~ ':' ~ route.container_port) in published_services[route.service].ports
+    fail_msg: "{{ route.domain }} → {{ published_services }}"
+  loop: "{{ app.routes | selectattr('port', 'defined') }}"
+  loop_control:
+    loop_var: route
+    label: "{{ route.service }} → 127.0.0.1:{{ route.port }}:{{ route.container_port }}"
