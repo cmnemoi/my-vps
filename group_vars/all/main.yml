@@ -1,6 +1,7 @@
 ---
 # Source unique des applications hébergées : produit les utilisateurs, les routes Caddy et les sauvegardes.
 # routes.port : port local que le VPS publie (127.0.0.1) pour routes.service, vers routes.container_port.
+# container_capabilities : capacités Linux qu'un conteneur garde ; tout autre processus en a zéro (verify.yml).
 # routes.redirect_to : redirige le domaine vers un autre plutôt que de le servir (www → domaine nu).
 # backup.volumes : noms des volumes Podman (préfixés par le projet compose) ; backup.directories : relatifs au home.
 # Détail et justification de chaque valeur : docs/inventaire-applis.md
@@ -110,6 +111,9 @@ apps:
         user: emush
         databases: [emush, eternaltwin.prod]
       volumes: [emush_jwt-keys]
+    # Le slowlog de php-fpm trace la pile des requêtes de plus de 30 s : il lui faut ptrace sur ses workers.
+    container_capabilities:
+      emush-api: [SYS_PTRACE]
 
   - name: site
     repository: https://github.com/cmnemoi/site

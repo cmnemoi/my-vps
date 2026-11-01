@@ -101,7 +101,7 @@
     loop_var: route
     label: "{{ route.service }} → 127.0.0.1:{{ route.port }}:{{ route.container_port }}"
 
-- name: Lire l'utilisateur de chaque processus des conteneurs · {{ app.name }}
+- name: Lire l'utilisateur et les capacités de chaque processus des conteneurs · {{ app.name }}
   become: true
   become_user: "{{ app.name }}"
   environment:
@@ -109,7 +109,7 @@
   ansible.builtin.shell: |
     set -o pipefail
     for container in $(podman ps --format '{{ '{{' }}.Names{{ '}}' }}'); do
-      podman top "$container" user pid comm | tail -n +2 | sed "s|^|$container |"
+      podman top "$container" user capeff pid comm | tail -n +2 | sed "s|^|$container |"
     done
   args:
     executable: /bin/bash
@@ -124,4 +124,16 @@
     root_processes: "{{ container_processes.stdout_lines | select('search', '^\\S+\\s+root\\s') | map('split') | list }}"
   ansible.builtin.assert:
     that: root_processes | length == 0
-    fail_msg: "Processus root (conteneur, utilisateur, PID, commande) : {{ root_processes }}"
+    fail_msg: "Processus root (conteneur, utilisateur, capacités, PID, commande) : {{ root_processes }}"
+
+- name: Aucun processus de l'appli ne garde de capacité Linux, hors exceptions déclarées · {{ app.name }}
+  vars:
+    process_capabilities: "{{ [] if process[2] == 'none' else process[2].split(',') }}"
+    allowed_capabilities: "{{ (app.container_capabilities | default({}))[process[0]] | default([]) }}"
+  ansible.builtin.assert:
+    that: process_capabilities | difference(allowed_capabilities) | length == 0
+    fail_msg: "{{ process[0] }} ({{ process[1] }}, {{ process[4] }}) garde {{ process_capabilities | difference(allowed_capabilities) }}"
+  loop: "{{ container_processes.stdout_lines | map('split') | list }}"
+  loop_control:
+    loop_var: process
+    label: "{{ process[0] }} · {{ process[4] }} : {{ process[2] }}"
