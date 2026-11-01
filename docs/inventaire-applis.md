@@ -27,6 +27,8 @@ Toutes les CI GitHub suivent le même schéma : `scp compose.prod.y*ml ~/www`, p
 
 Chaque appli publie ses ports uniquement sur `127.0.0.1`, par tranche de 10 ; Caddy route chaque domaine vers son port.
 
+Depuis le 01/11, ces ports ne sont plus écrits dans les composes des dépôts, qui se contentent d'un `expose:`, et restent ainsi déployables sur une autre infra. `apps.yml` génère `~/compose.vps.yaml` à partir de `main.yml` (`port`, `service`, `container_port`), et chaque CI l'ajoute au compose du dépôt : `docker compose -f compose.prod.yaml -f ~/compose.vps.yaml …` (emush : `COMPOSE_FILE` dans `deploy.cmnemoi.sh`).
+
 | Port hôte | Domaine | Service → port conteneur |
 |---|---|---|
 | 8100 | `monster-hotel.cmnemoi.com` | `website` → 80 |
