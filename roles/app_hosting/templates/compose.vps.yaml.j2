@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Ajouté par la CI après le compose du dépôt (`-f ~/compose.vps.yaml`) : le dépôt ne publie aucun port,
+# pour rester déployable ailleurs que sur ce VPS.
+services:
+{% for service, routes in app.routes | selectattr('port', 'defined') | groupby('service') %}
+  {{ service }}:
+    ports:
+{% for route in routes %}
+      - "127.0.0.1:{{ route.port }}:{{ route.container_port }}"
+{% endfor %}
+{% endfor %}

@@ -42,6 +42,14 @@
     mode: "0644"
   notify: Recharger Caddy
 
+- name: Publier les ports de l'appli sur les ports locaux que lui attribue le VPS · {{ app.name }}
+  ansible.builtin.template:
+    src: compose.vps.yaml.j2
+    dest: /home/{{ app.name }}/compose.vps.yaml
+    owner: "{{ app.name }}"
+    group: "{{ app.name }}"
+    mode: "0644"
+
 - name: Cloner le dépôt de déploiement sur le serveur · {{ app.name }}
   become: true
   become_user: "{{ app.name }}"
