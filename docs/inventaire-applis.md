@@ -40,6 +40,7 @@ Chaque appli publie ses ports uniquement sur `127.0.0.1`, par tranche de 10 ; Ca
 | 8170 | `emush.cmnemoi.com` | `emush-app` → 5173 |
 | 8171 | `api.emush.cmnemoi.com` | `emush-web` → 80 |
 | 8172 | `eternaltwin.cmnemoi.com` | `emush-eternaltwin` → 50320 |
+| 8180 | `cmnemoi.com` (`www.cmnemoi.com` y est redirigé par Caddy) | `site` → 80 |
 
 ## Modifications pendant la migration (phase 4) : le strict minimum
 
@@ -110,6 +111,7 @@ Chaque appli se déploie avec sa propre CI ; Ansible ne fait que préparer l'hé
 | cafejeux | GitHub Actions (`cmnemoi-oss`) | GHCR `cmnemoi-oss/cafejeux-archive` (`php:8.4-apache` + code) | lundi 5h UTC | oui |
 | socratomancie | GitLab CI (`.gitlab-ci.yml`) | GHCR `cmnemoi/socratomancie` | lundi 5h UTC (planification de pipeline GitLab) | non (GitLab) |
 | emush | GitHub Actions (`deploy-cmnemoi.yaml`, build sur le serveur avec `--pull`) | construite sur le serveur | lundi 5h UTC (`legacy`) | oui |
+| site (ajouté le 01/11) | GitHub Actions (`cmnemoi/cmnemoi.github.io`, qui ne publie plus sur GitHub Pages) | GHCR `cmnemoi/cmnemoi.github.io` (build Astro servi par nginx) | lundi 5h UTC | oui |
 
 Les paquets GHCR doivent être **publics** : le serveur les télécharge sans authentification, et un nouveau paquet est privé par défaut.
 
