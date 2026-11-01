@@ -14,7 +14,7 @@ apps:
       - domain: monster-hotel.cmnemoi.com
         port: 8100
         service: website
-        container_port: 80
+        container_port: 8080
 
   - name: teacher-story
     repository: https://github.com/cmnemoi/teacher-story-godot
@@ -41,7 +41,7 @@ apps:
       - domain: cafejeux.cmnemoi.com
         port: 8130
         service: cafejeux
-        container_port: 80
+        container_port: 8080
 
   - name: socratomancie
     repository: https://gitlab.com/cmnemoi/socratomancie
@@ -99,7 +99,7 @@ apps:
       - domain: api.emush.cmnemoi.com
         port: 8171
         service: emush-web
-        container_port: 80
+        container_port: 8080
       - domain: eternaltwin.cmnemoi.com
         port: 8172
         service: emush-eternaltwin
@@ -118,7 +118,7 @@ apps:
       - domain: cmnemoi.com
         port: 8180
         service: site
-        container_port: 80
+        container_port: 8080
       - domain: www.cmnemoi.com
         redirect_to: cmnemoi.com
 
