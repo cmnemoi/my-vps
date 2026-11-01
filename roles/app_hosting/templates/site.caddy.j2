@@ -1,6 +1,10 @@
 # {{ ansible_managed }}
 {% for route in app.routes %}
 {{ route.domain }} {
+{% if route.redirect_to is defined %}
+	redir https://{{ route.redirect_to }}{uri} permanent
+{% else %}
 	reverse_proxy 127.0.0.1:{{ route.port }}
+{% endif %}
 }
 {% endfor %}

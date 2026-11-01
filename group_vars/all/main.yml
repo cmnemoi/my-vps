@@ -1,5 +1,6 @@
 ---
 # Source unique des applications hébergées : produit les utilisateurs, les routes Caddy et les sauvegardes.
+# routes.redirect_to : redirige le domaine vers un autre plutôt que de le servir (www → domaine nu).
 # backup.volumes : noms des volumes Podman (préfixés par le projet compose) ; backup.directories : relatifs au home.
 # Détail et justification de chaque valeur : docs/inventaire-applis.md
 
@@ -86,6 +87,15 @@ apps:
         user: emush
         databases: [emush, eternaltwin.prod]
       volumes: [emush_jwt-keys]
+
+  - name: site
+    repository: https://github.com/cmnemoi/cmnemoi.github.io
+    deployed_by: github-actions
+    routes:
+      - domain: cmnemoi.com
+        port: 8180
+      - domain: www.cmnemoi.com
+        redirect_to: cmnemoi.com
 
 # Chaque appli tourne sous un utilisateur Unix du même nom, en Podman rootless.
 app_users: "{{ apps | map(attribute='name') | list }}"
