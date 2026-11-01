@@ -159,7 +159,7 @@ Sur une VM jetable, ou le jour d'une vraie réinstallation : `bootstrap.yml` + `
 
 Détail : `docs/inventaire-applis.md`. Reste à faire, hors de cette phase :
 
-- emush : supprimer `emush-jaeger` et le DNS `jaeger.emush.cmnemoi.com`, désactiver l'export OpenTelemetry, comprendre ou retirer `cap_add: SYS_PTRACE`, construire les images en CI ;
+- emush : supprimer `emush-jaeger` et le DNS `jaeger.emush.cmnemoi.com`, désactiver l'export OpenTelemetry, construire les images en CI ;
 - sightcall et askneron : retirer `extra_hosts` s'il ne sert pas ;
 
 ## Calendrier indicatif

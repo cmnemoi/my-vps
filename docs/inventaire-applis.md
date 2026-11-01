@@ -115,7 +115,14 @@ Chaque appli se déploie avec sa propre CI ; Ansible ne fait que préparer l'hé
 | emush | GitHub Actions (`deploy-cmnemoi.yaml`, build sur le serveur avec `--pull`) | construite sur le serveur | lundi 5h UTC (`legacy`) | oui |
 | site (ajouté le 01/11) | GitHub Actions (`cmnemoi/site`, ex-`cmnemoi.github.io`, GitHub Pages désactivé) | GHCR `cmnemoi/site` (build Astro servi par nginx) | lundi 5h UTC | oui |
 
-Aucun processus applicatif ne tourne en root dans son conteneur (vérifié par `verify.yml`, depuis le 01/11) : seuls les maîtres nginx et apache déclarés dans `root_master_containers` y ont droit. sightcall et l'API d'askneron tournent sous `app` (UID 10001), chroma sous l'UID 10001, à qui appartient `www/chroma`.
+Depuis le 01/11, aucun processus ne tourne en root dans un conteneur, et aucun ne garde de capacité Linux hormis le `SYS_PTRACE` d'emush-api (`container_capabilities` dans `main.yml`) : `verify.yml` le vérifie. Pour y arriver :
+
+- sightcall et l'API d'askneron tournent sous `app` (UID 10001), chroma sous l'UID 10001, à qui appartient `www/chroma` ;
+- les nginx de site, monster-hotel et emush-web partent de `nginxinc/nginx-unprivileged` et l'apache de cafejeux tourne sous `www-data` : tous écoutent sur 8080 dans le conteneur ;
+- le Caddy d'emush-app perd la capacité `cap_net_bind_service` que son image pose sur le binaire (`setcap -r`) ;
+- le code servi appartient à root, y compris `/var/www/html` de cafejeux, que `php:apache` ouvrait en écriture à tous, et le `/srv` d'emush-app.
+
+`SYS_PTRACE` sert au slowlog de php-fpm (`request_slowlog_timeout = 30s`), qui trace la pile des requêtes lentes.
 
 Les paquets GHCR doivent être **publics** : le serveur les télécharge sans authentification, et un nouveau paquet est privé par défaut.
 
@@ -127,7 +134,7 @@ Les sections ci-dessous décrivent la migration du 23 et 24/10 ; les adaptations
 |---|---|
 | toutes | ✅ labels Traefik et réseau `traefik-proxy` supprimés (24/10) |
 | askneron | garder son Jaeger : c'est la seule source de données de Grafana (`grafana/provisioning/datasources/jaegar.yml`) |
-| emush | supprimer `emush-jaeger` (et le DNS `jaeger.emush.cmnemoi.com`), puis désactiver l'export OpenTelemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`) en vérifiant que l'API démarre sans. Comprendre `cap_add: SYS_PTRACE` ou le supprimer. Construire les images en CI |
+| emush | supprimer `emush-jaeger` (et le DNS `jaeger.emush.cmnemoi.com`), puis désactiver l'export OpenTelemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`) en vérifiant que l'API démarre sans. Construire les images en CI |
 | sightcall, askneron | supprimer `extra_hosts` s'il ne sert à rien |
 
 ## Secrets à mettre dans `ansible-vault`
