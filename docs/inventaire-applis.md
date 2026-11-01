@@ -115,6 +115,8 @@ Chaque appli se déploie avec sa propre CI ; Ansible ne fait que préparer l'hé
 | emush | GitHub Actions (`deploy-cmnemoi.yaml`, build sur le serveur avec `--pull`) | construite sur le serveur | lundi 5h UTC (`legacy`) | oui |
 | site (ajouté le 01/11) | GitHub Actions (`cmnemoi/site`, ex-`cmnemoi.github.io`, GitHub Pages désactivé) | GHCR `cmnemoi/site` (build Astro servi par nginx) | lundi 5h UTC | oui |
 
+Aucun processus applicatif ne tourne en root dans son conteneur (vérifié par `verify.yml`, depuis le 01/11) : seuls les maîtres nginx et apache déclarés dans `root_master_containers` y ont droit. sightcall et l'API d'askneron tournent sous `app` (UID 10001), chroma sous l'UID 10001, à qui appartient `www/chroma`.
+
 Les paquets GHCR doivent être **publics** : le serveur les télécharge sans authentification, et un nouveau paquet est privé par défaut.
 
 Les sections ci-dessous décrivent la migration du 23 et 24/10 ; les adaptations à Podman qui y sont listées vivent désormais dans les dépôts des applis.

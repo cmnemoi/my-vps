@@ -52,7 +52,7 @@ podman volume create --label com.docker.compose.project=intrusion --label com.do
 | Appli | À restaurer | Avant de déployer ? |
 |---|---|---|
 | intrusion | volume `intrusion_redis-data` | oui |
-| askneron | dossier `www/chroma`, volume `emush-rag_grafana-data` | oui |
+| askneron | dossier `www/chroma`, volume `emush-rag_grafana-data` ; chroma tourne sous l'UID 10001 du conteneur, que restic restaure tel quel (sinon : `podman unshare chown -R 10001:10001 ~/www/chroma`) | oui |
 | emush | volume `emush_jwt-keys` (sinon les sessions sont perdues) ; dumps Postgres (ci-dessous) | après un premier déploiement |
 
 ### Bases Postgres d'emush
