@@ -2,10 +2,10 @@
 # Ajouté par la CI après le compose du dépôt (`-f ~/compose.vps.yaml`) : le dépôt ne publie aucun port,
 # pour rester déployable ailleurs que sur ce VPS.
 services:
-{% for service, routes in app.routes | selectattr('port', 'defined') | groupby('service') %}
+{% for service, published_ports in ((app.routes | selectattr('port', 'defined') | list) + (app.local_ports | default([]))) | groupby('service') %}
   {{ service }}:
     ports:
-{% for route in routes %}
-      - "127.0.0.1:{{ route.port }}:{{ route.container_port }}"
+{% for published_port in published_ports %}
+      - "127.0.0.1:{{ published_port.port }}:{{ published_port.container_port }}"
 {% endfor %}
 {% endfor %}

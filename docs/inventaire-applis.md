@@ -10,7 +10,7 @@ Relevé le 23/10/2026 dans les dépôts et dans l'archive du 23/10. Source uniqu
 | teacher-story | GitHub `cmnemoi/teacher-story-godot` | GitHub Actions | GHCR | `teacher-story.cmnemoi.com` | — | — |
 | sightcall | GitHub `cmnemoi/sightcall-qa-api` | GitHub Actions | GHCR | `api.sightcall.cmnemoi.com` | — (base externe via `DATABASE_URL`) | dans GitHub, injectés au déploiement |
 | intrusion | GitHub `cmnemoi/intrusion` | GitHub Actions | GHCR + `redis:8.2-alpine` | `intrusion.cmnemoi.com` | volume `redis-data` | — |
-| askneron | GitHub `cmnemoi/emush-rag` | GitHub Actions | GHCR (api, grafana) + chroma + jaeger | `api.askneron.cmnemoi.com`, `grafana.askneron.cmnemoi.com` | `./chroma`, volume `grafana-data` | dans GitHub, injectés au déploiement |
+| askneron | GitHub `cmnemoi/emush-rag` | GitHub Actions | GHCR (api, grafana) + opensearch + jaeger | `api.askneron.cmnemoi.com`, `grafana.askneron.cmnemoi.com` | volume `opensearch-data` (non sauvegardé : se reconstruit à partir des wikis), volume `grafana-data` | dans GitHub, injectés au déploiement |
 | cafejeux | GitHub `cmnemoi-oss/CafeJeux-Archive` | **manuel** : `git pull` + `compose up` | `php:8.4-apache`, code monté en lecture seule | `cafejeux.cmnemoi.com` | — | — |
 | socratomancie | GitLab `cmnemoi/socratomancie` (fork d'`eternaltwin/socratomancie`) | **manuel** : `make deploy` = `git pull` + build sur le serveur | construite sur place | `socratomancie.cmnemoi.com` | — | — |
 | emush | GitHub `cmnemoi/deploy-emush` + sous-module GitLab `cmnemoi/mush` | GitHub Actions déclenché à la main → `deploy.cmnemoi.sh` : `git pull` + build sur le serveur | 5 images construites sur place | `emush.cmnemoi.com`, `api.emush.cmnemoi.com`, `eternaltwin.cmnemoi.com` | Postgres (`emush`, `eternaltwin.prod`), volume `jwt-keys` | `.env` + `eternaltwin.local.toml` **sur le serveur** |
@@ -39,6 +39,7 @@ Depuis le 01/11, ces ports ne sont plus écrits dans les composes des dépôts, 
 | 8150 | `intrusion.cmnemoi.com` | `website` → 8001 |
 | 8160 | `api.askneron.cmnemoi.com` | `app` → 8080 |
 | 8161 | `grafana.askneron.cmnemoi.com` | `grafana` → 3000 |
+| 8162 | — (tunnel SSH, pour réindexer depuis un poste ou la CI) | `vector_store` → 9200 |
 | 8170 | `emush.cmnemoi.com` | `emush-app` → 5173 |
 | 8171 | `api.emush.cmnemoi.com` | `emush-web` → 80 |
 | 8172 | `eternaltwin.cmnemoi.com` | `emush-eternaltwin` → 50320 |
@@ -117,7 +118,7 @@ Chaque appli se déploie avec sa propre CI ; Ansible ne fait que préparer l'hé
 
 Depuis le 01/11, aucun processus ne tourne en root dans un conteneur, et aucun ne garde de capacité Linux hormis le `SYS_PTRACE` d'emush-api (`container_capabilities` dans `main.yml`) : `verify.yml` le vérifie. Pour y arriver :
 
-- sightcall et l'API d'askneron tournent sous `app` (UID 10001), chroma sous l'UID 10001, à qui appartient `www/chroma` ;
+- sightcall et l'API d'askneron tournent sous `app` (UID 10001), l'OpenSearch d'askneron sous l'UID 1000 de son image ;
 - les nginx de site, monster-hotel et emush-web partent de `nginxinc/nginx-unprivileged` et l'apache de cafejeux tourne sous `www-data` : tous écoutent sur 8080 dans le conteneur ;
 - le Caddy d'emush-app perd la capacité `cap_net_bind_service` que son image pose sur le binaire (`setcap -r`) ;
 - le code servi appartient à root, y compris `/var/www/html` de cafejeux, que `php:apache` ouvrait en écriture à tous, et le `/srv` d'emush-app.
@@ -158,4 +159,4 @@ Pointent tous vers 51.83.69.197, TTL 1800 s : les 11 domaines ci-dessus, plus `j
 ## Autres améliorations pour plus tard
 
 - **Images de cafejeux et socratomancie sur GHCR**, construites en CI comme les autres, pour supprimer le `git pull` et le build sur le serveur. cafejeux : workflow dans `cmnemoi-oss/CafeJeux-Archive` (image = `php:8.4-apache` + code copié). socratomancie est sur GitLab : soit un miroir GitHub, soit une CI GitLab qui pousse sur `ghcr.io`.
-- **Ne plus copier le fichier compose par `scp`** : `DOCKER_HOST=ssh://<user>@<hôte>:<port>` dans la CI, et `docker compose` s'exécute depuis le runner contre le moteur distant. À vérifier avec Podman (le client Docker lance `docker system dial-stdio` sur le serveur, que `podman-docker` doit relayer à `podman system dial-stdio`). Limite : les montages relatifs (`./chroma` pour askneron, `.` pour cafejeux) et les `env_file` sont résolus côté runner, donc ces applis devront passer par des volumes nommés.
+- **Ne plus copier le fichier compose par `scp`** : `DOCKER_HOST=ssh://<user>@<hôte>:<port>` dans la CI, et `docker compose` s'exécute depuis le runner contre le moteur distant. À vérifier avec Podman (le client Docker lance `docker system dial-stdio` sur le serveur, que `podman-docker` doit relayer à `podman system dial-stdio`). Limite : les montages relatifs (`.` pour cafejeux) et les `env_file` sont résolus côté runner, donc ces applis devront passer par des volumes nommés.

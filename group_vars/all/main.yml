@@ -1,6 +1,7 @@
 ---
 # Source unique des applications hébergées : produit les utilisateurs, les routes Caddy et les sauvegardes.
 # routes.port : port local que le VPS publie (127.0.0.1) pour routes.service, vers routes.container_port.
+# local_ports : mêmes champs qu'une route, sans domaine ; joignable seulement par un tunnel SSH.
 # container_capabilities : capacités Linux qu'un conteneur garde ; tout autre processus en a zéro (verify.yml).
 # routes.redirect_to : redirige le domaine vers un autre plutôt que de le servir (www → domaine nu).
 # backup.volumes : noms des volumes Podman (préfixés par le projet compose) ; backup.directories : relatifs au home.
@@ -76,8 +77,13 @@ apps:
         port: 8161
         service: grafana
         container_port: 3000
+    local_ports:
+      # OpenSearch, pour réindexer depuis un poste ou la CI à travers un tunnel SSH.
+      - port: 8162
+        service: vector_store
+        container_port: 9200
+    # L'index OpenSearch n'est pas sauvegardé : il se reconstruit à partir des wikis.
     backup:
-      directories: [www/chroma]
       volumes: [emush-rag_grafana-data]
 
   - name: emush
