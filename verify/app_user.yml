@@ -101,6 +101,18 @@
     loop_var: route
     label: "{{ route.service }} → 127.0.0.1:{{ route.port }}:{{ route.container_port }}"
 
+# Port sans domaine, que l'admin et la CI atteignent par un tunnel SSH.
+- name: Chaque port local de l'appli est publié sur la boucle locale · {{ app.name }}
+  vars:
+    published_services: "{{ (compose_vps.content | b64decode | from_yaml).services }}"
+  ansible.builtin.assert:
+    that: ('127.0.0.1:' ~ local_port.port ~ ':' ~ local_port.container_port) in published_services[local_port.service].ports
+    fail_msg: "{{ local_port.service }} → {{ published_services }}"
+  loop: "{{ app.local_ports | default([]) }}"
+  loop_control:
+    loop_var: local_port
+    label: "{{ local_port.service }} → 127.0.0.1:{{ local_port.port }}:{{ local_port.container_port }}"
+
 - name: Lire l'utilisateur et les capacités de chaque processus des conteneurs · {{ app.name }}
   become: true
   become_user: "{{ app.name }}"
