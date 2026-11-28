@@ -132,5 +132,14 @@ apps:
       - domain: www.cmnemoi.com
         redirect_to: cmnemoi.com
 
+  - name: rockfaller
+    repository: https://github.com/cmnemoi/rockfaller
+    deployed_by: github-actions
+    routes:
+      - domain: rockfaller.cmnemoi.com
+        port: 8190
+        service: website
+        container_port: 8080
+
 # Chaque appli tourne sous un utilisateur Unix du même nom, en Podman rootless.
 app_users: "{{ apps | map(attribute='name') | list }}"
