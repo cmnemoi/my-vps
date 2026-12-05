@@ -221,8 +221,9 @@
   gather_facts: false
   tasks:
     # Un 404 de l'appli est une réponse ; un 502 à 504 signifie que Caddy n'atteint pas le conteneur.
-    - name: Chaque domaine répond en HTTPS, avec un certificat valide
+    - name: Vérifier les domaines publics en HTTPS
       delegate_to: localhost
+      when: not (verify_https_rehearsal | default(false) | bool)
       ansible.builtin.uri:
         url: https://{{ route.domain }}/
         status_code: "{{ range(200, 502) | list }}"
@@ -233,6 +234,38 @@
       loop_control:
         loop_var: route
         label: "{{ route.domain }}"
+
+    - name: Vérifier les domaines HTTPS sur le serveur de restauration
+      delegate_to: localhost
+      when: verify_https_rehearsal | default(false) | bool
+      vars:
+        rehearsal_ip: "{{ hostvars[inventory_hostname].ansible_host | mandatory }}"
+        resolve_address: "{{ '[' ~ rehearsal_ip ~ ']' if ':' in rehearsal_ip else rehearsal_ip }}"
+      ansible.builtin.command:
+        argv:
+          - curl
+          - --disable
+          - --noproxy
+          - '*'
+          - --silent
+          - --show-error
+          - --max-time
+          - '30'
+          - --resolve
+          - "{{ route.domain }}:443:{{ resolve_address }}"
+          - --output
+          - /dev/null
+          - --write-out
+          - '%{http_code}'
+          - "https://{{ route.domain }}/"
+      register: rehearsal_https
+      changed_when: false
+      check_mode: false
+      failed_when: rehearsal_https.rc != 0 or (rehearsal_https.stdout | int) not in range(200, 502)
+      loop: "{{ apps | map(attribute='routes') | flatten }}"
+      loop_control:
+        loop_var: route
+        label: "{{ route.domain }} → {{ rehearsal_ip }}"
 
 - name: Vérifier les sauvegardes
   hosts: production
