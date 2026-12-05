@@ -88,3 +88,18 @@ sudo rm -rf /root/restore
 ```
 
 `verify.yml` doit passer au vert, y compris après un reboot.
+
+### Exercice de restauration sans basculer le DNS
+
+Utiliser un inventaire séparé, avec l’adresse IP du serveur de secours dans
+`production.ansible_host`. Ne pas utiliser l’inventaire habituel pour cet exercice.
+
+```sh
+mise exec -- ansible-playbook -i inventory-rehearsal.yml verify.yml -e verify_https_rehearsal=true
+```
+
+Le contrôle HTTPS utilise `curl` sur la machine qui lance Ansible. Il vise
+directement cette IP, sans proxy ni DNS public, tout en gardant le nom de domaine
+pour le routage et la validation TLS. Le serveur de secours doit donc présenter
+un certificat valide pour ce nom et reconnu par cette machine. Sans ce
+certificat, le contrôle doit échouer ; ne pas désactiver la validation.
