@@ -1,0 +1,26 @@
+scripts/vault-password-from-keyring.sh
+  s_4e2972373d3f97::t_242cd1035c5b36 2,4-14
+files/ssh/mac.pub
+  s_4e2972373d3f97::t_5b1e398c0aa4b5 1
+group_vars/all/server.yml
+  s_4e2972373d3f97::t_5b1e398c0aa4b5 5,8
+README.md
+  s_4e2972373d3f97::t_91b237d4115bb7 57-58
+  s_4e2972373d3f97::t_242cd1035c5b36 18,21,24,26-33,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "667d1d199ab684ba3695595d2715e99c18661ec7",
+  "prompts": {},
+  "sessions": {
+    "s_4e2972373d3f97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25e0057e-b3bf-4e92-ac81-843f190e4e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Charles-Meldhine Madi Mnemoi <icdk5b4zf@relay.firefox.com>"
+    }
+  }
+}
