@@ -2,9 +2,10 @@
 admin_user: cmnemoi
 admin_password: "{{ vault_admin_password }}"
 ansible_become_password: "{{ admin_password }}"
-# Clé de tous les jours + clé de secours stockée hors ligne.
+# Une clé par poste (PC, Mac) + clé de secours stockée hors ligne.
 admin_ssh_public_keys:
   - "{{ lookup('ansible.builtin.file', 'files/ssh/admin.pub') }}"
+  - "{{ lookup('ansible.builtin.file', 'files/ssh/mac.pub') }}"
   - "{{ lookup('ansible.builtin.file', 'files/ssh/secours.pub') }}"
 
 # Utilisateur créé par l'image OVH, supprimé une fois l'accès admin vérifié.
