@@ -141,5 +141,15 @@ apps:
         service: website
         container_port: 8080
 
+  # Documentation de la bibliothèque Python, publiée par sa CI après les tests.
+  - name: pytest-doubles
+    repository: https://github.com/cmnemoi/pytest-doubles
+    deployed_by: github-actions
+    routes:
+      - domain: pytest-doubles.cmnemoi.com
+        port: 8200
+        service: docs
+        container_port: 8080
+
 # Chaque appli tourne sous un utilisateur Unix du même nom, en Podman rootless.
 app_users: "{{ apps | map(attribute='name') | list }}"
