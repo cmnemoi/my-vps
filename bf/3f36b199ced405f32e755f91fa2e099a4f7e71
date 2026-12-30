@@ -1,0 +1,19 @@
+files/ssh/deploy/pytest-doubles.pub
+  s_b0bf5e16fa160c::t_59c9aef39a2b83 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf3f36b199ced405f32e755f91fa2e099a4f7e71",
+  "prompts": {},
+  "sessions": {
+    "s_b0bf5e16fa160c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9efd53de-7f5e-4dce-a4ba-500d68084f94",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Charles-Meldhine Madi Mnemoi <icdk5b4zf@relay.firefox.com>"
+    }
+  }
+}
