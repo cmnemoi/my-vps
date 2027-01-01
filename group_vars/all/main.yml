@@ -151,5 +151,15 @@ apps:
         service: docs
         container_port: 8080
 
+  # Outil qui guide un joueur d'Hammerfest. Son serveur interroge eternalfest.net pour lire un profil public.
+  - name: attrape-coeff
+    repository: https://github.com/cmnemoi/hammerfest-attrape-coeff
+    deployed_by: github-actions
+    routes:
+      - domain: attrape-coeff.cmnemoi.com
+        port: 8210
+        service: website
+        container_port: 8000
+
 # Chaque appli tourne sous un utilisateur Unix du même nom, en Podman rootless.
 app_users: "{{ apps | map(attribute='name') | list }}"

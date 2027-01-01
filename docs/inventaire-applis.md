@@ -46,6 +46,7 @@ Depuis le 01/11, ces ports ne sont plus écrits dans les composes des dépôts, 
 | 8180 | `cmnemoi.com` (`www.cmnemoi.com` y est redirigé par Caddy) | `site` → 80 |
 | 8190 | `rockfaller.cmnemoi.com` | `website` → 8080 |
 | 8200 | `pytest-doubles.cmnemoi.com` | `docs` → 8080 |
+| 8210 | `attrape-coeff.cmnemoi.com` | `website` → 8000 |
 
 ## Modifications pendant la migration (phase 4) : le strict minimum
 
@@ -118,6 +119,7 @@ Chaque appli se déploie avec sa propre CI ; Ansible ne fait que préparer l'hé
 | emush | GitHub Actions (`deploy-cmnemoi.yaml`, build sur le serveur avec `--pull`) | construite sur le serveur | lundi 5h UTC (`legacy`) | oui |
 | site (ajouté le 01/11) | GitHub Actions (`cmnemoi/site`, ex-`cmnemoi.github.io`, GitHub Pages désactivé) | GHCR `cmnemoi/site` (build Astro servi par nginx) | lundi 5h UTC | oui |
 | pytest-doubles (ajouté le 30/12) | GitHub Actions (`cmnemoi/pytest-doubles`, documentation seulement) | GHCR `cmnemoi/pytest-doubles-docs` (site Zensical servi par nginx) | lundi 5h UTC | oui |
+| attrape-coeff (ajouté le 01/01) | GitHub Actions (`cmnemoi/hammerfest-attrape-coeff`) | GHCR `cmnemoi/hammerfest-attrape-coeff` (page servie par Node) | lundi 5h UTC | oui |
 
 Depuis le 01/11, aucun processus ne tourne en root dans un conteneur, et aucun ne garde de capacité Linux hormis le `SYS_PTRACE` d'emush-api (`container_capabilities` dans `main.yml`) : `verify.yml` le vérifie. Pour y arriver :
 
